@@ -3,6 +3,9 @@ package dev.arrbrants.controller
 import dev.arrbrants.controller.agent.AgentProtocol
 import dev.arrbrants.controller.agent.AgentService
 import dev.arrbrants.controller.agent.ScreenCapture
+import dev.arrbrants.controller.agent.harness.HarnessToolCatalog
+import dev.arrbrants.controller.agent.harness.WorkspaceStore
+import dev.arrbrants.controller.agent.harness.HarnessPrompt
 import dev.arrbrants.controller.data.AppPrefs
 import dev.arrbrants.controller.data.Attachment
 import dev.arrbrants.controller.data.AttachmentStore
@@ -86,6 +89,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawerSubtitle: TextView
     private lateinit var pendingRow: LinearLayout
     private lateinit var pendingScroll: View
+    private lateinit var workspaceLabel: TextView
     private var statsCollapsed = false
     private val pending = ArrayList<Attachment>()
     private var busy = false
@@ -95,6 +99,30 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (!uris.isNullOrEmpty()) importAttachments(uris)
         }
+
+    private val workspacePicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            WorkspaceStore.setTree(this, uri)
+            workspaceLabel.text = getString(R.string.workspace_selected, WorkspaceStore.label(this))
+            AppExecutors.io {
+                val result = runCatching { WorkspaceStore.importTree(this) }
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        result.fold({ getString(R.string.workspace_imported, it) }, { it.message ?: "Import failed" }),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val liveRefresh = object : Runnable {
@@ -140,6 +168,7 @@ class MainActivity : AppCompatActivity() {
         drawerSubtitle = findViewById(R.id.drawerSubtitle)
         pendingRow = findViewById(R.id.pendingRow)
         pendingScroll = findViewById(R.id.pendingScroll)
+        workspaceLabel = findViewById(R.id.workspaceLabel)
         adapter = ChatAdapter { history }
         list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         list.adapter = adapter
@@ -177,6 +206,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnAttach).setOnClickListener {
             filePicker.launch(arrayOf("*/*"))
         }
+        findViewById<View>(R.id.btnWorkspace).setOnClickListener {
+            if (AgentService.running) {
+                Toast.makeText(this, R.string.agent_already_running, Toast.LENGTH_SHORT).show()
+            } else {
+                workspacePicker.launch(null)
+            }
+        }
         findViewById<View>(R.id.statsHeader).setOnClickListener { toggleStats() }
         statsCollapsed = AppPrefs.statsCollapsed(this)
         applyStatsCollapsed()
@@ -192,6 +228,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnSend).setOnClickListener { send() }
         refreshUi()
         refreshDrawer()
+        refreshWorkspaceLabel()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -324,8 +361,9 @@ class MainActivity : AppCompatActivity() {
 
         AppExecutors.io {
             val requestMessages = MessageMapper.chat(
-                this, snapshot, AgentProtocol.systemPrompt(AppPrefs.persona(this))
+                this, snapshot, HarnessPrompt.system(AppPrefs.persona(this))
             )
+            val toolConfig = cfg.copy(toolDefinitions = HarnessToolCatalog.definitions(this))
             val builder = StringBuilder()
             val reasoningBuilder = StringBuilder()
             var contentStarted = false
@@ -337,7 +375,7 @@ class MainActivity : AppCompatActivity() {
 
             val reply = try {
                 LlmClient.stream(
-                    cfg,
+                    toolConfig,
                     requestMessages,
                     onReasoning = { piece ->
                         reasoningBuilder.append(piece)
@@ -425,10 +463,12 @@ class MainActivity : AppCompatActivity() {
         }
         val step = AgentProtocol.stepFromToolCalls(reply.toolCalls)
             ?: AgentProtocol.asActionOrNull(reply.text)
-        val pluginCall = reply.toolCalls.any { it.name.startsWith("plugin_") } ||
-            AgentProtocol.asPluginCallOrNull(reply.text) != null
+        val dsmlCalls = AgentProtocol.dsmlToolCalls(reply.text)
+        val toolCalls = reply.toolCalls.ifEmpty { dsmlCalls }
+        val pluginCall = toolCalls.any { it.name.startsWith("plugin_") }
+        val hasHarnessCall = toolCalls.isNotEmpty()
         when {
-            pluginCall -> startAgent(index, conversationId)
+            pluginCall || hasHarnessCall -> startAgent(index, conversationId, toolCalls)
 
             step == null -> updateBubble(
                 index, reply.text, reply.reasoning, reasoningExpanded = false
@@ -450,12 +490,16 @@ class MainActivity : AppCompatActivity() {
                     reasoningExpanded = false
                 )
 
-            else -> startAgent(index, conversationId)
+            else -> startAgent(index, conversationId, toolCalls)
         }
     }
 
     /** Hands the conversation to the foreground service for tools/screenshots. */
-    private fun startAgent(index: Int, conversationId: Long) {
+    private fun startAgent(
+        index: Int,
+        conversationId: Long,
+        initialCalls: List<LlmClient.ToolCall> = emptyList()
+    ) {
         AlertDialog.Builder(this)
             .setTitle(R.string.agent_privacy_title)
             .setMessage(getString(R.string.agent_privacy_message, AppPrefs.config(this).baseUrl))
@@ -465,11 +509,15 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.agent_privacy_continue) { _, _ ->
                 updateBubble(index, getString(R.string.agent_auto_start))
                 ensureNotificationPermission()
-                AgentService.start(this, conversationId)
+                AgentService.start(this, conversationId, initialCalls)
                 invalidateOptionsMenu()
                 moveTaskToBack(true)
             }
             .show()
+    }
+
+    private fun refreshWorkspaceLabel() {
+        workspaceLabel.text = getString(R.string.workspace_selected, WorkspaceStore.label(this))
     }
 
     /** Updates one bubble in place while a reply streams in. */

@@ -3,7 +3,7 @@
     <string name="app_name">Controller</string>
     <string name="settings_title">Settings</string>
     <string name="send">Send</string>
-    <string name="input_hint">Chat, or ask me to use your phone…</string>
+    <string name="input_hint">Describe a task, edit code, run a command, or use your phone…</string>
     <string name="role_user">You</string>
     <string name="role_assistant">Assistant</string>
     <string name="need_setup">Set up your LLM provider first</string>
@@ -35,7 +35,7 @@
     <string name="agent_confirm_button">Confirm</string>
     <string name="agent_confirm_text_input">Enter text into a field</string>
     <string name="agent_privacy_title">Screen sharing notice</string>
-    <string name="agent_privacy_message">Controller will capture your screen and send screenshots to the configured model endpoint (%1$s) while this automation runs. Screenshots may contain sensitive information.</string>
+    <string name="agent_privacy_message">Controller will use the configured model endpoint (%1$s). The Agent can read and modify the selected workspace, run commands through the selected backend, and capture screenshots if it uses device tools. Review every requested confirmation.</string>
     <string name="agent_privacy_continue">Continue</string>
     <string name="agent_privacy_cancelled">Automation cancelled before screen sharing started.</string>
     <string name="secure_storage_unavailable">Secure storage is unavailable. Your API key was not saved.</string>
@@ -52,6 +52,10 @@
     <string name="agent_chat_title">Automation</string>
     <string name="screenshot">Screenshot</string>
     <string name="app_subtitle">On-device agent</string>
+    <string name="agent_workspace">Agent workspace</string>
+    <string name="agent_choose_workspace">Choose folder</string>
+    <string name="workspace_selected">%1$s</string>
+    <string name="workspace_imported">Imported %1$d workspace entries</string>
     <string name="empty_title">No messages yet</string>
     <string name="empty_hint">Chat with me, or ask me to do something on your phone.</string>
     <string name="delete_chat">Delete chat</string>
@@ -66,6 +70,8 @@
     <string name="context_window">Context window</string>
     <string name="context_window_helper">In tokens, e.g. 128000</string>
     <string name="context_window_note">Older steps are compressed automatically when the prompt reaches 90% of this window.</string>
+    <string name="agent_call_limit">Maximum tool calls per task</string>
+    <string name="agent_call_limit_note">Between 1 and 500 calls. Start a new task to continue after the limit.</string>
     <string name="agent_compacted">🗜 Context compressed: %1$s → %2$s tokens. Older steps omitted.</string>
     <string name="agent_auto_start">🖐 Using your phone…</string>
     <string name="agent_looking">Looking at the screen…</string>
@@ -74,7 +80,7 @@
     <string name="stats_expand">Show details</string>
     <string name="stats_collapse">Hide details</string>
     <string name="native_tools">Native tool calling</string>
-    <string name="native_tools_note">Send the device_action schema so the model emits native DSML tool calls. Turn off if your endpoint rejects tools; text DSML/JSON is still parsed.</string>
+    <string name="native_tools_note">Send the Agent Harness tool schemas using OpenAI-compatible tool calling. Turn off if your endpoint rejects tools; DSML calls in plain text remain supported.</string>
     <string name="balance_format">Balance %1$s</string>
     <string name="thinking_effort">Thinking effort</string>
     <string name="thinking_effort_note">DeepSeek V4: default follows the provider; off disables thinking; low/high/max trade speed for depth. Other providers may ignore or reject this.</string>

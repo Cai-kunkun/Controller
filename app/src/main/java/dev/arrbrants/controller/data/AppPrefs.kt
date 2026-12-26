@@ -24,9 +24,14 @@ object AppPrefs {
     const val KEY_REASONING_LAST = "reasoning_effort_last"
     const val KEY_PERSONA = "persona"
     const val KEY_SHELL_MODE = "shell_mode"
+    const val KEY_AGENT_MAX_TOOL_CALLS = "agent_max_tool_calls"
 
     const val DEFAULT_CONTEXT_WINDOW = 128_000
     const val MIN_CONTEXT_WINDOW = 8_192
+    const val DEFAULT_AGENT_MAX_TOOL_CALLS = 100
+
+    fun agentMaxToolCalls(context: Context): Int =
+        get(context).getInt(KEY_AGENT_MAX_TOOL_CALLS, DEFAULT_AGENT_MAX_TOOL_CALLS).coerceIn(1, 500)
 
     fun get(context: Context): SharedPreferences =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)

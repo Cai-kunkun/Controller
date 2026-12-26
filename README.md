@@ -1,14 +1,15 @@
 # Controller
 
-Controller is an on-device automation agent for Android. It captures
-screenshots, sends them to a vision LLM through any OpenAI-compatible `chat/completions`
-endpoint, and executes the returned actions through root (`su`), **Shizuku**, or
-**ADB wireless debugging**.
+Controller is an Android-native Agent Harness. It can work in a selected project
+workspace, run commands through the selected Root (`su`), **Shizuku**, or **ADB
+wireless debugging** backend, and operate the Android UI through screenshots and
+device actions. The model connects through an OpenAI-compatible `chat/completions`
+endpoint.
 
-Core loop: **screenshot → LLM → action → repeat** until the task completes or the user
-stops it.
+Core loop: **task → model → one or more tools → results → model** until the task
+completes, reaches its configured tool-call limit, or the user stops it.
 
-**Status: 1.0.0-rc15** — release candidate ([CHANGELOG](CHANGELOG.md)).
+**Status: 1.0.0-rc16** — release candidate ([CHANGELOG](CHANGELOG.md)).
 
 ## Features
 
@@ -18,13 +19,25 @@ stops it.
   Settings → Execution mode; every shell call goes through it.
 - **One conversation, two behaviours**: plain text for chat, or a `device_action`
   tool call to drive the phone — the model chooses per message, no mode switch.
+- **Unified Agent Harness**: filesystem, terminal, device and enabled plugin tools
+  share one registration, schema, permission and execution path. A response can
+  invoke multiple tools in one turn.
+- **Project workspace**: select a folder through Android's document picker. Controller
+  imports it into an app-managed local mirror for shell/build access, scopes file tools
+  to that mirror, and copies changed files back after writes and terminal runs.
+- **Filesystem tools**: list, read bounded ranges, write, exact-block edit, delete,
+  create directories, move, copy, find names and search text.
+- **Terminal sessions**: run commands with bounded output and exit status, start
+  background commands, inspect status/output and terminate sessions.
+- **Persistent task notes**: keep project paths, discoveries and outstanding tasks
+  across context compaction.
 - **DSML + native tool calling**: DeepSeek V4's `<｜DSML｜tool_calls>` envelope is
-  parsed (including the malformed double-bar variant), and a real `tools` schema
-  can be enabled for structured `tool_calls`.
+  parsed (including malformed double-bar variants), and OpenAI-compatible native
+  `tool_calls` are supported. Bare JSON replies are not treated as tool calls.
 - **Streaming replies** rendered as Markdown (headings, emphasis, lists, quotes,
   code, links); `tokens/s` is measured over the decode phase.
-- **Agent loop** with unlimited steps, a stuck-loop guard, per-step screenshots in the chat,
-  a floating status banner and a foreground-service notification with a Stop action.
+- **Agent loop** with a configurable 1–500 tool-call limit, cancellation, tool results
+  in chat, a floating status banner and a foreground-service Stop action.
 - **Actions**: `tap`, `double_tap`, `long_press`, `swipe`, `text`, `key`, `wait`,
   `tap_text` (tap a UI element by its accessibility label), `done`, `ask`.
 - **Multi-action steps**: a step may be a `sequence` that chains several actions and runs
@@ -70,9 +83,9 @@ app/src/main/java/dev/arrbrants/controller/
 ├── MainActivity.kt          chat UI, streaming, attachments, stats panel
 ├── SettingsActivity.kt      category list of settings screens
 ├── PluginsActivity.kt       plugin import / enable / delete
-├── agent/                   on-device automation runtime
-│   ├── AgentService.kt      foreground service + agent loop
-│   ├── AgentProtocol.kt     action protocol, DSML/JSON parsing, prompt
+├── agent/                   device automation and execution backends
+│   ├── AgentService.kt      foreground task host + notifications
+│   ├── AgentProtocol.kt     device action parsing and DSML compatibility
 │   ├── ActionExecutor.kt    taps, typing, sequences
 │   ├── PluginExecutor.kt    runs shell / HTTP / UI plugin steps
 │   ├── AgentOverlay.kt      floating status banner
@@ -84,6 +97,15 @@ app/src/main/java/dev/arrbrants/controller/
 │   ├── ScreenCapture.kt     screencap + coordinate grid
 │   ├── ShotThumbs.kt        thumbnail cache
 │   └── UiDump.kt            uiautomator label lookup
+├── agent/harness/           shared Agent Runtime and tool system
+│   ├── AgentRuntime.kt      model/tool loop, cancellation and compaction
+│   ├── AgentTool.kt         tool contracts, permissions and results
+│   ├── AgentToolRegistry.kt schema registration and dispatch
+│   ├── WorkspaceTools.kt    scoped filesystem tools
+│   ├── TerminalTools.kt     command and process tools
+│   ├── TerminalSessionStore.kt process/session lifecycle
+│   ├── DeviceActionTool.kt  phone UI as a registered tool
+│   └── WorkspaceStore.kt    SAF project import and mirror sync
 ├── data/                    models + persistence
 │   ├── AppPrefs.kt          typed preference access
 │   ├── SecurePrefs.kt       Keystore-backed API key
@@ -174,23 +196,28 @@ touching anything, so it can decide with full information.
 - One of root, Shizuku or ADB wireless debugging is required; ADB pairing needs
   Android 11+ and wireless debugging kept on.
 - Binary attachments are announced by name/type; their content is not uploaded.
-- Before automation starts, Controller shows which configured endpoint will receive
-  screenshots. Sensitive text/submit/delete/payment-like actions require confirmation.
-- The Stop action disconnects active model/plugin HTTP requests and interrupts the agent loop.
+- SAF project folders are mirrored into app-managed storage so the selected backend
+  can access them. File tools are scoped to the mirror. Terminal commands run through
+  the selected backend and may have that backend's privileges.
+- Before a task begins, Controller explains workspace, command and screenshot access.
+  Workspace writes and terminal commands require confirmation. Review each command.
+- The Stop action disconnects active model/plugin requests, stops terminal sessions,
+  and interrupts device commands.
 - Validated against DeepSeek V4.1 Flash through an OpenAI-compatible endpoint;
   other providers may differ in tool-call behaviour.
 
 ## Safety
 
-Root, Shizuku or ADB wireless debugging-powered automation can tap anywhere and type
-anywhere. Controller asks before screen sharing begins and pauses for confirmation before
-sensitive actions. Keep an eye on it, use the Stop button, and review the conversation log.
+Root, Shizuku or ADB wireless debugging powers terminal commands and phone automation.
+Commands run with the selected backend's privileges. Controller asks before commands and
+workspace writes; use Stop to cancel active work and review commands before confirming.
 ## 中文简介
 
 Controller：截屏 → 视觉大模型分析 → 通过 root、Shizuku 或 ADB 无线调试执行操作
-（点击/双击/长按/滑动/输入），自动完成手机上的 UI 任务。聊天和自动操作合并成同一个对话：
-模型自己判断这条消息是聊天（流式文字回答）还是要动手机（返回 JSON 动作）。执行方式在
+（点击/双击/长按/滑动/输入），还能在选定的项目工作区读写文件、搜索代码并通过 Root、Shizuku
+或 ADB 执行命令。统一的 Agent Harness 允许模型在一个任务中组合文件、终端、插件和手机工具。
+文本工具调用使用 DSML，也支持 OpenAI 兼容原生 tool_calls；不再把裸 JSON 当作工具调用。执行方式在
 设置 → 执行方式中选择：root（KernelSU/Magisk）、Shizuku 授权，或 Android 11+ 的
 ADB 无线调试配对。还需要一个支持视觉的 OpenAI 兼容接口（如 `deepseek-flash`）。支持中文
-输入、坐标网格、便签记忆，微信/游戏等隐藏无障碍树的 App 也能操作。单步还可以用
-`sequence` 串起多个动作按顺序执行，压缩长流程的步数。
+输入、坐标网格、持久任务便签，微信/游戏等隐藏无障碍树的 App 也能操作。可选 SAF 项目目录会
+导入到应用工作区镜像，修改和终端输出会回写。每个任务工具调用上限可在上下文设置中配置。

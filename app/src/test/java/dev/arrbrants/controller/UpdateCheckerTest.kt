@@ -29,14 +29,14 @@ class UpdateCheckerTest {
     fun personaIsAppendedToTheBasePrompt() {
         val prompt = AgentProtocol.systemPrompt("你是简洁的中文助手。")
         assertTrue(prompt.contains("device_action"))
-        assertTrue(prompt.contains("User persona and extra instructions"))
+        assertTrue(prompt.contains("User instructions:"))
         assertTrue(prompt.contains("你是简洁的中文助手。"))
     }
 
     @Test
     fun emptyPersonaKeepsTheBasePrompt() {
         val prompt = AgentProtocol.systemPrompt("")
-        assertFalse(prompt.contains("User persona and extra instructions"))
+        assertFalse(prompt.contains("User instructions:"))
         assertTrue(prompt.contains("device_action"))
     }
 }

@@ -31,7 +31,12 @@ object ShizukuBackend {
         }
     }
 
-    fun exec(command: String, timeoutMs: Long): RootShell.Result {
+    fun exec(
+        command: String,
+        timeoutMs: Long,
+        executionId: String = "foreground",
+        onOutput: ((String, String) -> Unit)? = null
+    ): RootShell.Result {
         if (!isAvailable()) return RootShell.Result(1, "", "Shizuku is not running")
         if (!hasPermission()) {
             return RootShell.Result(1, "", "Shizuku permission not granted")
@@ -45,18 +50,18 @@ object ShizukuBackend {
             return RootShell.Result(1, "", "Shizuku exec failed: ${e.message}")
         }
         return try {
-            RootShell.runProcess(process, timeoutMs)
+            RootShell.runProcess(process, timeoutMs, executionId, onOutput)
         } catch (e: Exception) {
             RootShell.Result(1, "", e.message ?: "Shizuku command failed")
         }
     }
 
-    fun execBytes(command: String, timeoutMs: Long): ByteArray {
+    fun execBytes(command: String, timeoutMs: Long, executionId: String = "foreground"): ByteArray {
         check(hasPermission()) { "Shizuku permission not granted" }
         val binder = Shizuku.getBinder() ?: throw IllegalStateException("Shizuku binder unavailable")
         val service = IShizukuService.Stub.asInterface(binder)
         val remote = service.newProcess(arrayOf("sh", "-c", command), null, null)
-        return RootShell.readProcessBytes(RemoteProcess(remote), timeoutMs, command)
+        return RootShell.readProcessBytes(RemoteProcess(remote), timeoutMs, command, executionId)
     }
 
     /** Adapts Shizuku's ParcelFileDescriptor-based process to java.lang.Process. */

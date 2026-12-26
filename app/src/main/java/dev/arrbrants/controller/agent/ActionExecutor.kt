@@ -19,7 +19,9 @@ class ActionExecutor(
 
     /** Runs one action; returns an error string, or null on success. */
     fun execute(action: AgentProtocol.Action, executeLabel: String = ""): String? = try {
-        when (action) {
+        if (isStopRequested()) {
+            "stopped"
+        } else when (action) {
             is AgentProtocol.Action.Tap -> run("input tap ${action.x} ${action.y}")
             is AgentProtocol.Action.DoubleTap -> run(
                 "input tap ${action.x} ${action.y}; input tap ${action.x} ${action.y}"

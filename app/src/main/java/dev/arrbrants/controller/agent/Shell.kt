@@ -27,10 +27,15 @@ object Shell {
         else -> RootShell.isRootAvailable()
     }
 
-    fun exec(command: String, timeoutMs: Long = 20000): RootShell.Result = when (mode) {
-        "shizuku" -> ShizukuBackend.exec(command, timeoutMs)
-        "adb" -> AdbBackend.exec(command, timeoutMs)
-        else -> RootShell.exec(command, timeoutMs)
+    fun exec(
+        command: String,
+        timeoutMs: Long = 20000,
+        executionId: String = "foreground",
+        onOutput: ((stdout: String, stderr: String) -> Unit)? = null
+    ): RootShell.Result = when (mode) {
+        "shizuku" -> ShizukuBackend.exec(command, timeoutMs, executionId, onOutput)
+        "adb" -> AdbBackend.exec(command, timeoutMs, executionId, onOutput)
+        else -> RootShell.exec(command, timeoutMs, executionId, onOutput)
     }
 
     /** Raw stdout, for binary commands such as `screencap -p`. */
@@ -43,5 +48,15 @@ object Shell {
     fun cancelActive() = when (mode) {
         "adb" -> AdbBackend.cancelActive()
         else -> RootShell.cancelActive()
+    }
+
+    fun cancel(executionId: String) = when (mode) {
+        "adb" -> AdbBackend.cancel(executionId)
+        else -> RootShell.cancel(executionId)
+    }
+
+    fun begin(executionId: String) = when (mode) {
+        "adb" -> AdbBackend.begin(executionId)
+        else -> RootShell.begin(executionId)
     }
 }

@@ -3,7 +3,14 @@
     <string name="app_name">Controller</string>
     <string name="settings_title">设置</string>
     <string name="send">发送</string>
-    <string name="input_hint">聊天，或让我操作手机…</string>
+    <string name="input_hint">描述任务、修改代码、运行命令，或操作手机…</string>
+    <string name="agent_workspace">Agent 工作区</string>
+    <string name="agent_choose_workspace">选择文件夹</string>
+    <string name="workspace_selected">%1$s</string>
+    <string name="workspace_imported">已导入 %1$d 个工作区条目</string>
+    <string name="agent_call_limit">每个任务的工具调用上限</string>
+    <string name="agent_call_limit_note">范围 1–500。达到上限后可新建任务继续。</string>
+    <string name="agent_privacy_message">Controller 将使用已配置的模型服务（%1$s）。Agent 可以读取和修改所选工作区、通过当前执行后端运行命令，并在使用设备工具时截取屏幕。请仔细检查每次确认请求。</string>
     <string name="role_user">你</string>
     <string name="role_assistant">助手</string>
     <string name="need_setup">请先设置你的 LLM 服务商</string>
@@ -34,7 +41,6 @@
     <string name="agent_confirm_button">确认</string>
     <string name="agent_confirm_text_input">向输入框输入内容</string>
     <string name="agent_privacy_title">屏幕共享提示</string>
-    <string name="agent_privacy_message">自动化运行期间，Controller 会截取屏幕并将截图发送到已配置的模型服务（%1$s）。截图可能包含敏感信息。</string>
     <string name="agent_privacy_continue">继续</string>
     <string name="agent_privacy_cancelled">已取消自动化，尚未开始发送屏幕截图。</string>
     <string name="secure_storage_unavailable">安全存储不可用，API 密钥未保存。</string>
@@ -73,7 +79,7 @@
     <string name="stats_expand">展开详情</string>
     <string name="stats_collapse">收起详情</string>
     <string name="native_tools">原生工具调用</string>
-    <string name="native_tools_note">向模型声明 device_action 工具，让它直接产出原生 DSML 工具调用。若服务商不支持 tools 可关闭；关闭后仍会解析文本形式的 DSML/JSON。</string>
+    <string name="native_tools_note">通过 OpenAI 兼容的工具调用发送 Agent Harness 工具定义。接口不支持时可关闭；普通文本中的 DSML 调用仍可使用。</string>
     <string name="balance_format">余额 %1$s</string>
     <string name="thinking_effort">思考强度</string>
     <string name="thinking_effort_note">DeepSeek V4：默认跟随服务商；关闭不使用思考；低/高/最高逐级增加思考深度。其他服务商可能忽略或拒绝该参数。</string>

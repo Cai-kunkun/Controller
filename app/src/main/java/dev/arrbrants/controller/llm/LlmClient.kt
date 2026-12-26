@@ -31,8 +31,26 @@ object LlmClient {
         /** DeepSeek `reasoning_effort`: "", none, low, high or max. */
         val reasoningEffort: String = "",
         /** Enabled declarative plugins, exposed as additional tools. */
-        val plugins: List<Plugin> = emptyList()
+        val plugins: List<Plugin> = emptyList(),
+        /** Tool definitions supplied by the Agent Harness. */
+        val toolDefinitions: List<ToolDefinition> = emptyList()
     )
+
+    data class ToolDefinition(
+        val name: String,
+        val description: String,
+        val parameters: JSONObject
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("type", "function")
+            .put(
+                "function",
+                JSONObject()
+                    .put("name", name)
+                    .put("description", description)
+                    .put("parameters", parameters)
+            )
+    }
 
     /** A structured tool call returned by the provider. */
     data class ToolCall(
@@ -340,8 +358,15 @@ object LlmClient {
 
     /** Tool list: the built-in device action plus every enabled plugin. */
     private fun toolsSchema(cfg: Config): JSONArray {
-        val tools = JSONArray().put(deviceActionTool())
-        for (plugin in cfg.plugins) tools.put(plugin.toolJson())
+        val tools = JSONArray()
+        val names = HashSet<String>()
+        for (tool in cfg.toolDefinitions) {
+            if (names.add(tool.name)) tools.put(tool.toJson())
+        }
+        for (plugin in cfg.plugins) {
+            if (names.add(plugin.toolName)) tools.put(plugin.toolJson())
+        }
+        if (tools.length() == 0) tools.put(deviceActionTool())
         return tools
     }
 

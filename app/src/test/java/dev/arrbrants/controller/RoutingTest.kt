@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Chat and device control share one reply channel: a plain-text reply is a chat
- * answer, a single JSON object is an action that starts automation.
+ * answer, DSML/native tool calls can start automation. Bare JSON is never a tool call.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -25,22 +25,9 @@ class RoutingTest {
     }
 
     @Test
-    fun jsonObjectIsAnAction() {
-        val step = AgentProtocol.asActionOrNull("""{"thought":"need the screen","action":"look"}""")
-        assertTrue(step?.action is AgentProtocol.Action.Look)
-    }
-
-    @Test
-    fun fencedJsonIsAnAction() {
-        val step = AgentProtocol.asActionOrNull(
-            "```json\n{\"action\":\"tap_text\",\"text\":\"Settings\"}\n```"
-        )
-        assertEquals(AgentProtocol.Action.TapText("Settings"), step?.action)
-    }
-
-    @Test
-    fun malformedJsonIsNotAnAction() {
-        assertNull(AgentProtocol.asActionOrNull("""{"action":"tap","x":""}"""))
+    fun bareJsonIsNotAProtocolCall() {
+        assertNull(AgentProtocol.asActionOrNull("""{"thought":"need the screen","action":"look"}"""))
+        assertNull(AgentProtocol.asActionOrNull("```json\n{\"action\":\"tap\"}\n```"))
     }
 
     @Test
@@ -97,6 +84,18 @@ class RoutingTest {
             )
         )
         assertTrue(AgentProtocol.stepFromToolCalls(calls)?.action is AgentProtocol.Action.Look)
+    }
+
+    @Test
+    fun multipleDsmlInvokesAreParsed() {
+        val calls = AgentProtocol.dsmlToolCalls(
+            "<｜DSML｜tool_calls>" +
+                "<｜DSML｜invoke name=\"read_file\"><｜DSML｜parameter name=\"path\" string=\"true\">README.md</｜DSML｜parameter></｜DSML｜invoke>" +
+                "<｜DSML｜invoke name=\"search_content\"><｜DSML｜parameter name=\"query\" string=\"true\">agent</｜DSML｜parameter></｜DSML｜invoke>" +
+                "</｜DSML｜tool_calls>"
+        )
+        assertEquals(listOf("read_file", "search_content"), calls.map { it.name })
+        assertEquals("README.md", org.json.JSONObject(calls[0].arguments).optString("path"))
     }
 
     @Test

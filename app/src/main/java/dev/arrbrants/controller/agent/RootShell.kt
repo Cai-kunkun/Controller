@@ -1,7 +1,7 @@
 package dev.arrbrants.controller.agent
 
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -11,7 +11,8 @@ import java.util.concurrent.TimeUnit
  */
 object RootShell {
 
-    private val activeProcess = AtomicReference<Process?>(null)
+    private val activeProcesses = ConcurrentHashMap<String, Process>()
+    private val cancelledExecutions = ConcurrentHashMap.newKeySet<String>()
 
     /** KernelSU hides `su` from app namespaces and redirects execve instead; try several paths. */
     private val SU_CANDIDATES = listOf(
@@ -31,25 +32,54 @@ object RootShell {
         false
     }
 
-    fun exec(command: String, timeoutMs: Long = 20000): Result {
+    fun exec(
+        command: String,
+        timeoutMs: Long = 20000,
+        executionId: String = "foreground",
+        onOutput: ((stdout: String, stderr: String) -> Unit)? = null
+    ): Result {
         val process = startSu(command)
-        return runProcess(process, timeoutMs)
+        return runProcess(process, timeoutMs, executionId, onOutput)
     }
 
     /** Runs a command and returns its raw stdout (used for binary output such as `screencap -p`). */
-    fun execBytes(command: String, timeoutMs: Long = 20000): ByteArray {
+    fun execBytes(command: String, timeoutMs: Long = 20000, executionId: String = "foreground"): ByteArray {
         val process = startSu(command)
-        return readProcessBytes(process, timeoutMs, command)
+        return readProcessBytes(process, timeoutMs, command, executionId)
     }
 
     /** Interrupts the currently running root or Shizuku process, if any. */
     fun cancelActive() {
-        activeProcess.getAndSet(null)?.destroyForcibly()
+        activeProcesses.keys.toList().forEach(::cancel)
+        cancel("foreground")
+    }
+
+    fun cancel(executionId: String) {
+        cancelledExecutions.add(executionId)
+        activeProcesses.remove(executionId)?.destroyForcibly()
+    }
+
+    fun begin(executionId: String) {
+        cancelledExecutions.remove(executionId)
     }
 
     /** Shared by the root, Shizuku and ADB backends. */
-    internal fun readProcessBytes(process: Process, timeoutMs: Long, command: String): ByteArray {
-        activeProcess.set(process)
+    internal fun readProcessBytes(
+        process: Process,
+        timeoutMs: Long,
+        command: String,
+        executionId: String = "foreground"
+    ): ByteArray {
+        if (executionId in cancelledExecutions) {
+            process.destroyForcibly()
+            throw IOException("Command cancelled")
+        }
+        activeProcesses[executionId] = process
+        if (executionId in cancelledExecutions) {
+            activeProcesses.remove(executionId, process)
+            process.destroyForcibly()
+            throw IOException("Command cancelled")
+        }
         val err = StringBuilder()
         try {
             val pumpErr = Thread {
@@ -71,26 +101,51 @@ object RootShell {
             }
             return bytes
         } finally {
-            activeProcess.compareAndSet(process, null)
+            activeProcesses.remove(executionId, process)
+            cancelledExecutions.remove(executionId)
         }
     }
 
     /** Shared by the root and Shizuku backends. */
-    internal fun runProcess(process: Process, timeoutMs: Long): Result {
-        activeProcess.set(process)
+    internal fun runProcess(
+        process: Process,
+        timeoutMs: Long,
+        executionId: String = "foreground",
+        onOutput: ((stdout: String, stderr: String) -> Unit)? = null
+    ): Result {
+        if (executionId in cancelledExecutions) {
+            process.destroyForcibly()
+            throw IOException("Command cancelled")
+        }
+        activeProcesses[executionId] = process
+        if (executionId in cancelledExecutions) {
+            activeProcesses.remove(executionId, process)
+            process.destroyForcibly()
+            throw IOException("Command cancelled")
+        }
         val out = StringBuilder()
         val err = StringBuilder()
         try {
             val pumpOut = Thread {
                 try {
-                    process.inputStream.bufferedReader().forEachLine { out.appendLine(it) }
+                    process.inputStream.bufferedReader().forEachLine {
+                        synchronized(out) {
+                            if (out.length < MAX_CAPTURE_CHARS) out.appendLine(it.take(MAX_CAPTURE_CHARS - out.length))
+                        }
+                        onOutput?.invoke("$it\n", "")
+                    }
                 } catch (e: Exception) {
                     // Stream closed (e.g. after a timeout kill); nothing to do.
                 }
             }
             val pumpErr = Thread {
                 try {
-                    process.errorStream.bufferedReader().forEachLine { err.appendLine(it) }
+                    process.errorStream.bufferedReader().forEachLine {
+                        synchronized(err) {
+                            if (err.length < MAX_CAPTURE_CHARS) err.appendLine(it.take(MAX_CAPTURE_CHARS - err.length))
+                        }
+                        onOutput?.invoke("", "$it\n")
+                    }
                 } catch (e: Exception) {
                     // Same as above.
                 }
@@ -103,9 +158,14 @@ object RootShell {
             }
             pumpOut.join(500)
             pumpErr.join(500)
-            return Result(process.exitValue(), out.toString().trim(), err.toString().trim())
+            return Result(
+                process.exitValue(),
+                synchronized(out) { out.toString().trim() },
+                synchronized(err) { err.toString().trim() }
+            )
         } finally {
-            activeProcess.compareAndSet(process, null)
+            activeProcesses.remove(executionId, process)
+            cancelledExecutions.remove(executionId)
         }
     }
 
@@ -123,4 +183,6 @@ object RootShell {
 
     /** Single-quotes a string so it survives `sh -c` parsing. */
     fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
+    private const val MAX_CAPTURE_CHARS = 24_000
 }

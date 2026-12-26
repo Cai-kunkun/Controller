@@ -2,6 +2,18 @@
 
 All notable changes to Controller are documented here.
 
+## [1.0.0-rc16] - 2026-12-26
+
+- Reworked the agent around a shared Harness with registered filesystem,
+  terminal, Android device and declarative plugin tools.
+- Added SAF-selected project workspaces, scoped file tools, shell command sessions,
+  background process inspection/termination, and persistent task notes.
+- Added multiple native tool calls per turn and generic DSML tool/result handling.
+  Bare JSON responses are no longer treated as tools.
+- Added a project workspace strip and configurable 1–500 tool-call task limit.
+- Preserved Root, Shizuku, ADB wireless debugging, phone UI automation, existing
+  declarative plugins and conversation data.
+
 ## [1.0.0-rc15] - 2026-11-12
 
 - **Three execution modes** replacing the hard-coded `su` path:
