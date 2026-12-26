@@ -2,6 +2,17 @@
 
 All notable changes to Controller are documented here.
 
+## [1.0.0-rc17] - 2026-12-26
+
+- Replaced the chat-only operation display with explicit Agent timeline cards
+  for tool calls, results and failures, plus a persistent current-task status
+  and Stop control on the main screen.
+- Root execution now uses the public `su` command entry point and reports the
+  exact startup error and tried command. Removed direct attempts to execute
+  manager-private binaries under `/data/adb`.
+- Persisted tool-event title, status and screenshot references in conversation
+  history so Agent runs remain readable after reopening a chat.
+
 ## [1.0.0-rc16] - 2026-12-26
 
 - Reworked the agent around a shared Harness with registered filesystem,

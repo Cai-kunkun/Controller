@@ -90,6 +90,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pendingRow: LinearLayout
     private lateinit var pendingScroll: View
     private lateinit var workspaceLabel: TextView
+    private lateinit var agentStatusCard: MaterialCardView
+    private lateinit var agentStatusText: TextView
     private var statsCollapsed = false
     private val pending = ArrayList<Attachment>()
     private var busy = false
@@ -169,6 +171,8 @@ class MainActivity : AppCompatActivity() {
         pendingRow = findViewById(R.id.pendingRow)
         pendingScroll = findViewById(R.id.pendingScroll)
         workspaceLabel = findViewById(R.id.workspaceLabel)
+        agentStatusCard = findViewById(R.id.agentStatusCard)
+        agentStatusText = findViewById(R.id.agentStatusText)
         adapter = ChatAdapter { history }
         list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         list.adapter = adapter
@@ -213,6 +217,7 @@ class MainActivity : AppCompatActivity() {
                 workspacePicker.launch(null)
             }
         }
+        findViewById<View>(R.id.agentStopButton).setOnClickListener { AgentService.stop(this) }
         findViewById<View>(R.id.statsHeader).setOnClickListener { toggleStats() }
         statsCollapsed = AppPrefs.statsCollapsed(this)
         applyStatsCollapsed()
@@ -229,6 +234,7 @@ class MainActivity : AppCompatActivity() {
         refreshUi()
         refreshDrawer()
         refreshWorkspaceLabel()
+        refreshAgentStatus()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -283,6 +289,7 @@ class MainActivity : AppCompatActivity() {
         if (current == null) currentId = -1L
         refreshUi()
         refreshDrawer()
+        refreshAgentStatus()
     }
 
     private fun newChat() {
@@ -518,6 +525,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshWorkspaceLabel() {
         workspaceLabel.text = getString(R.string.workspace_selected, WorkspaceStore.label(this))
+    }
+
+    private fun refreshAgentStatus() {
+        val active = AgentService.running
+        agentStatusCard.visibility = if (active) View.VISIBLE else View.GONE
+        agentStatusText.text = AgentService.currentStatus.ifBlank { getString(R.string.agent_starting) }
+        invalidateOptionsMenu()
     }
 
     /** Updates one bubble in place while a reply streams in. */

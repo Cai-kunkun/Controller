@@ -9,7 +9,7 @@ endpoint.
 Core loop: **task → model → one or more tools → results → model** until the task
 completes, reaches its configured tool-call limit, or the user stops it.
 
-**Status: 1.0.0-rc16** — release candidate ([CHANGELOG](CHANGELOG.md)).
+**Status: 1.0.0-rc17** — release candidate ([CHANGELOG](CHANGELOG.md)).
 
 ## Features
 
@@ -36,8 +36,10 @@ completes, reaches its configured tool-call limit, or the user stops it.
   `tool_calls` are supported. Bare JSON replies are not treated as tool calls.
 - **Streaming replies** rendered as Markdown (headings, emphasis, lists, quotes,
   code, links); `tokens/s` is measured over the decode phase.
-- **Agent loop** with a configurable 1–500 tool-call limit, cancellation, tool results
-  in chat, a floating status banner and a foreground-service Stop action.
+- **Agent workbench UI** with a selected workspace bar, current task status and Stop
+  control, and distinct timeline cards for tool calls, output and failures.
+- **Agent loop** with a configurable 1–500 tool-call limit, cancellation, a floating
+  status banner and a foreground-service Stop action.
 - **Actions**: `tap`, `double_tap`, `long_press`, `swipe`, `text`, `key`, `wait`,
   `tap_text` (tap a UI element by its accessibility label), `done`, `ask`.
 - **Multi-action steps**: a step may be a `sequence` that chains several actions and runs

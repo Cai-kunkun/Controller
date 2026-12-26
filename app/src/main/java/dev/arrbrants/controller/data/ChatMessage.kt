@@ -15,5 +15,11 @@ data class ChatMessage(
     /** DeepSeek chain of thought, shown collapsed above the reply. */
     val reasoning: String? = null,
     /** Streaming-only: whether the thinking block is expanded in the UI. */
-    val reasoningExpanded: Boolean = false
+    val reasoningExpanded: Boolean = false,
+    /** Agent timeline event: tool/status/error. Empty for regular chat messages. */
+    val eventType: String? = null,
+    /** Short title such as "run_command" or "Workspace updated". */
+    val eventTitle: String? = null,
+    /** Structured execution state shown in the Agent timeline. */
+    val eventStatus: String? = null
 )

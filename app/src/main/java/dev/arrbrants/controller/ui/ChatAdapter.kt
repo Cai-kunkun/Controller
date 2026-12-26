@@ -24,12 +24,21 @@ class ChatAdapter(
 
     override fun getItemCount(): Int = messages().size
 
-    override fun getItemViewType(position: Int): Int =
-        if (messages()[position].role == "user") 0 else 1
+    override fun getItemViewType(position: Int): Int {
+        val message = messages()[position]
+        return when {
+            message.eventType != null -> 2
+            message.role == "user" -> 0
+            else -> 1
+        }
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BubbleViewHolder {
-        val layout =
-            if (viewType == 0) R.layout.item_message_user else R.layout.item_message_assistant
+        val layout = when (viewType) {
+            0 -> R.layout.item_message_user
+            2 -> R.layout.item_message_event
+            else -> R.layout.item_message_assistant
+        }
         val v = LayoutInflater.from(parent.context).inflate(layout, parent, false)
         return BubbleViewHolder(v)
     }
@@ -40,6 +49,10 @@ class ChatAdapter(
             ?: Markwon.create(holder.itemView.context).also { markwon = it }
         holder.text.movementMethod = LinkMovementMethod.getInstance()
         renderer.setMarkdown(holder.text, msg.content)
+        holder.eventTitle?.text = msg.eventTitle.orEmpty()
+        holder.eventStatus?.text = msg.eventStatus.orEmpty()
+        holder.eventStatus?.visibility = if (msg.eventStatus.isNullOrBlank()) View.GONE else View.VISIBLE
+        if (msg.eventType != null) holder.reasoningBox?.visibility = View.GONE
         val bitmap: Bitmap? = msg.imagePath?.let { ShotThumbs.get(holder.itemView.context, it) }
         if (bitmap != null) {
             holder.thumb.visibility = View.VISIBLE
@@ -126,6 +139,8 @@ class ChatAdapter(
         val reasoningBox: View? = view.findViewById(R.id.reasoningBox)
         val reasoningToggle: TextView? = view.findViewById(R.id.reasoningToggle)
         val reasoningText: TextView? = view.findViewById(R.id.reasoningText)
+        val eventTitle: TextView? = view.findViewById(R.id.eventTitle)
+        val eventStatus: TextView? = view.findViewById(R.id.eventStatus)
         var reasoningExpanded: Boolean = false
     }
 

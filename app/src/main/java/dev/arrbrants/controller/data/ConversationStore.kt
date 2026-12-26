@@ -168,9 +168,12 @@ object ConversationStore {
                     m.getString("role"),
                     m.getString("content"),
                     if (m.has("imagePath")) m.getString("imagePath") else null,
-                    attachments,
-                    if (m.has("rawContent")) m.getString("rawContent") else null,
-                    if (m.has("reasoning")) m.getString("reasoning") else null
+                            attachments,
+                            if (m.has("rawContent")) m.getString("rawContent") else null,
+                            if (m.has("reasoning")) m.getString("reasoning") else null,
+                            eventType = m.optString("eventType").ifBlank { null },
+                            eventTitle = m.optString("eventTitle").ifBlank { null },
+                            eventStatus = m.optString("eventStatus").ifBlank { null }
                 )
             )
         }
@@ -184,6 +187,9 @@ object ConversationStore {
             if (m.imagePath != null) msg.put("imagePath", m.imagePath)
             if (m.rawContent != null) msg.put("rawContent", m.rawContent)
             if (m.reasoning != null) msg.put("reasoning", m.reasoning)
+            m.eventType?.let { msg.put("eventType", it) }
+            m.eventTitle?.let { msg.put("eventTitle", it) }
+            m.eventStatus?.let { msg.put("eventStatus", it) }
             if (m.attachments.isNotEmpty()) {
                 val attArr = JSONArray()
                 for (a in m.attachments) {

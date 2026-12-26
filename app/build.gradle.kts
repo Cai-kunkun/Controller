@@ -21,8 +21,8 @@ android {
         applicationId = "dev.arrbrants.controller"
         minSdk = 24
         targetSdk = 34
-        versionCode = 39
-        versionName = "1.0.0-rc16"
+        versionCode = 40
+        versionName = "1.0.0-rc17"
     }
 
     signingConfigs {

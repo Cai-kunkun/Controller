@@ -38,6 +38,10 @@ class AgentService : Service() {
 
         @Volatile var running = false
             private set
+        @Volatile var currentStatus: String = ""
+            private set
+
+        private fun status(text: String) { currentStatus = text }
 
         fun start(context: Context, conversationId: Long, initialToolCalls: List<LlmClient.ToolCall> = emptyList()) {
             val encoded = ArrayList(initialToolCalls.map { call ->
@@ -76,6 +80,7 @@ class AgentService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopRequested = true
+                status(getString(R.string.agent_stopping))
                 synchronized(confirmationLock) { confirmationLock.notifyAll() }
                 runtime?.cancel()
                 LlmClient.cancelActiveRequest()
@@ -95,6 +100,7 @@ class AgentService : Service() {
                 }
                 running = true
                 stopRequested = false
+                status(getString(R.string.agent_starting))
                 createChannel()
                 startForeground(NOTIF_ID, buildNotification(getString(R.string.agent_starting)))
                 val initialCalls = intent?.getStringArrayListExtra(EXTRA_TOOL_CALLS).orEmpty().mapNotNull { raw ->
@@ -124,6 +130,7 @@ class AgentService : Service() {
                 isCancelled = { stopRequested },
                 confirm = ::awaitToolConfirmation,
                 onEvent = { text ->
+                    currentStatus = text.take(180)
                     updateNotification(text.take(180))
                     overlay?.update(getString(R.string.agent_running, 1), text.take(160), null)
                 }
@@ -141,6 +148,7 @@ class AgentService : Service() {
         } finally {
             runtime = null
             running = false
+            status("")
             stopRequested = false
             confirmationRequested = false
             confirmationGranted = false

@@ -14,11 +14,8 @@ object RootShell {
     private val activeProcesses = ConcurrentHashMap<String, Process>()
     private val cancelledExecutions = ConcurrentHashMap.newKeySet<String>()
 
-    /** KernelSU hides `su` from app namespaces and redirects execve instead; try several paths. */
-    private val SU_CANDIDATES = listOf(
-        "su", "/system/bin/su", "/system/xbin/su", "/sbin/su",
-        "/debug_ramdisk/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su"
-    )
+    /** Let Android resolve the root manager's supported `su` entry point via PATH. */
+    private val SU_CANDIDATES = listOf("su")
 
     data class Result(val code: Int, val stdout: String, val stderr: String) {
         val ok: Boolean get() = code == 0
@@ -170,15 +167,19 @@ object RootShell {
     }
 
     private fun startSu(command: String): Process {
-        var lastError: IOException? = null
+        val failures = ArrayList<String>()
         for (candidate in SU_CANDIDATES) {
             try {
                 return ProcessBuilder(candidate, "-c", command).start()
             } catch (e: IOException) {
-                lastError = e
+                failures += "$candidate: ${e.message ?: e.javaClass.simpleName}"
             }
         }
-        throw lastError ?: IOException("su binary not found")
+        throw IOException(
+            "Cannot start su. Tried ${failures.joinToString("; ")}. " +
+                "The Android process cannot execute the available su binary. Check the root manager's " +
+                "app authorization and executable policy; this is separate from shell command permissions."
+        )
     }
 
     /** Single-quotes a string so it survives `sh -c` parsing. */

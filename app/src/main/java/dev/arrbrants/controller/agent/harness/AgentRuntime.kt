@@ -80,9 +80,12 @@ class AgentRuntime(
             val storedMessages = ConversationStore.loadAll(prefs).find { it.id == conversationId }?.messages.orEmpty()
             originalTask = storedMessages.lastOrNull { it.role == "user" }?.content.orEmpty()
             notes = taskNotes.get().ifBlank { null }
+            val promptHistory = storedMessages.filterNot {
+                it.role == "assistant" && it.content == app.getString(R.string.agent_auto_start)
+            }
             history += MessageMapper.history(
                 app,
-                storedMessages,
+                promptHistory,
                 MessageMapper.AGENT_BUDGET_TOKENS
             )
             var callsToRun = initialCalls
@@ -141,12 +144,30 @@ class AgentRuntime(
                         break
                     }
                     val tool = toolRegistry.find(call.name)
-                    emit("Tool · ${call.name}")
+                    append(
+                        ChatMessage(
+                            role = "assistant",
+                            content = "",
+                            eventType = "tool_call",
+                            eventTitle = call.name,
+                            eventStatus = "Running"
+                        )
+                    )
+                    onEvent("Tool · ${call.name}")
                     val result = toolRegistry.execute(call)
                     val summary = result.output.ifBlank { result.error.orEmpty() }
                     val resultEvent = "${call.name} · ${if (result.ok) "completed" else result.error.orEmpty()}\n${summary.take(1400)}"
                     onEvent(resultEvent)
-                    append(ChatMessage("assistant", resultEvent, imagePath = result.imagePath))
+                    append(
+                        ChatMessage(
+                            role = "assistant",
+                            content = summary.take(ToolResult.MAX_OUTPUT_CHARS),
+                            imagePath = result.imagePath,
+                            eventType = "tool_event",
+                            eventTitle = call.name,
+                            eventStatus = if (result.ok) "Completed" else "Failed"
+                        )
+                    )
                     if (tool?.name == "device_action") {
                         parseDeviceCompletion(call)?.let {
                             if (it.action is AgentProtocol.Action.Done) completed = true
@@ -266,7 +287,22 @@ class AgentRuntime(
 
     private fun emit(message: String) {
         onEvent(message)
-        append(ChatMessage("assistant", message))
+        val title = message.substringBefore(" · ").take(80)
+        val body = message.substringAfter(" · ", "").takeIf { it != message }.orEmpty()
+        val status = when {
+            message.startsWith("Preparing") -> "Preparing"
+            message.startsWith("Context compacted") -> "Context"
+            else -> "Info"
+        }
+        append(
+            ChatMessage(
+                role = "assistant",
+                content = body.ifBlank { message },
+                eventType = "agent_status",
+                eventTitle = title,
+                eventStatus = status
+            )
+        )
     }
 
     companion object {
