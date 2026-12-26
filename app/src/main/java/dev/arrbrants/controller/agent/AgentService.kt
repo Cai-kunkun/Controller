@@ -53,8 +53,12 @@ class AgentService : Service() {
         private const val STEP_LOG_MAX = 200
         /** Belt-and-braces cap in case the provider reports no token usage at all. */
         private const val MAX_MESSAGES_SAFETY = 300
-        /** Effectively unlimited; the user can stop anytime, and a stuck-loop guard still applies. */
-        const val MAX_STEPS = Int.MAX_VALUE
+        /**
+         * Hard cap on agent steps per run. Each step costs a screenshot plus an
+         * LLM round-trip, so an unbounded loop can burn tokens and battery if
+         * the model gets stuck; the user can simply start a new run to continue.
+         */
+        const val MAX_STEPS = 100
         private const val REPEAT_NUDGE = 4
         private const val REPEAT_STOP = 10
         const val ACTION_START = "dev.arrbrants.controller.AGENT_START"

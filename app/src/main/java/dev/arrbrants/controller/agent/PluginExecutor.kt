@@ -52,6 +52,14 @@ class PluginExecutor(
     }
 
     private fun shell(command: String): String {
+        // Plugin shell steps run as root with model-supplied arguments, so a
+        // prompt injection in on-screen content could otherwise talk the
+        // model into destructive commands. Block the irreversible ones and
+        // let the model report back instead of executing them.
+        DESTRUCTIVE.firstOrNull { it.containsMatchIn(command) }?.let {
+            return "$ERROR blocked destructive command (matched ${it.pattern}); " +
+                "ask the user to run it manually if it is really intended"
+        }
         val result = Shell.exec(command, 20_000)
         val out = result.stdout.trim()
         val err = result.stderr.trim()
@@ -122,5 +130,19 @@ class PluginExecutor(
 
     private companion object {
         const val ERROR = "ERROR:"
+
+        /** Irreversible or device-altering commands a plugin must never run unattended. */
+        val DESTRUCTIVE = listOf(
+            Regex("""\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+/"""),
+            Regex("""\bdd\b.*\bof=/dev/"""),
+            Regex("""\bmkfs\b"""),
+            Regex("""\bpm\s+uninstall\b"""),
+            Regex("""\bpm\s+clear\b"""),
+            Regex("""\b(reboot|poweroff|halt|shutdown)\b"""),
+            Regex("""\bsetenforce\s+0\b"""),
+            Regex("""\bchmod\s+(-R\s+)?777\s+/"""),
+            Regex(""">\s*/dev/block/"""),
+            Regex("""\bwipe\b|\bfactory_?reset\b""", RegexOption.IGNORE_CASE)
+        )
     }
 }
