@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Minimal client for any OpenAI-compatible chat completions endpoint.
@@ -13,6 +14,13 @@ import java.net.URL
  * Messages may carry one image (data URL) for multimodal models.
  */
 object LlmClient {
+
+    private val activeConnection = AtomicReference<HttpURLConnection?>(null)
+
+    /** Interrupt the current model request, including a socket blocked waiting for response data. */
+    fun cancelActiveRequest() {
+        activeConnection.getAndSet(null)?.disconnect()
+    }
 
     data class Config(
         val baseUrl: String,
@@ -90,31 +98,36 @@ object LlmClient {
     fun send(cfg: Config, msgs: List<Msg>): Reply {
         val started = System.currentTimeMillis()
         val conn = open(cfg, buildBody(cfg, msgs, stream = false))
-        val code = conn.responseCode
-        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
-            ?.bufferedReader()?.use { it.readText() } ?: ""
-        val elapsed = System.currentTimeMillis() - started
-        if (code !in 200..299) {
-            throw IOException("HTTP $code ${text.take(300)}")
-        }
+        try {
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            val elapsed = System.currentTimeMillis() - started
+            if (code !in 200..299) {
+                throw IOException("HTTP $code ${text.take(300)}")
+            }
 
-        val root = JSONObject(text)
-        val choice = root.getJSONArray("choices").getJSONObject(0)
-        val message = choice.optJSONObject("message")
-        val content = when (val c = message?.opt("content")) {
-            is String -> c
-            null -> choice.optString("text", "")
-            else -> c.toString()
+            val root = JSONObject(text)
+            val choice = root.getJSONArray("choices").getJSONObject(0)
+            val message = choice.optJSONObject("message")
+            val content = when (val c = message?.opt("content")) {
+                is String -> c
+                null -> choice.optString("text", "")
+                else -> c.toString()
+            }
+            val calls = message?.optJSONArray("tool_calls")?.let { parseToolCalls(it) }
+                ?: emptyList()
+            val reasoning = message?.let {
+                if (it.isNull("reasoning_content")) "" else it.optString("reasoning_content", "")
+            }.orEmpty()
+            val replyText = content.ifBlank {
+                if (calls.isEmpty()) "(empty response)" else ""
+            }
+            return Reply(replyText, parseUsage(root, elapsed), calls, reasoning)
+        } finally {
+            conn.disconnect()
+            activeConnection.compareAndSet(conn, null)
         }
-        val calls = message?.optJSONArray("tool_calls")?.let { parseToolCalls(it) }
-            ?: emptyList()
-        val reasoning = message?.let {
-            if (it.isNull("reasoning_content")) "" else it.optString("reasoning_content", "")
-        }.orEmpty()
-        val replyText = content.ifBlank {
-            if (calls.isEmpty()) "(empty response)" else ""
-        }
-        return Reply(replyText, parseUsage(root, elapsed), calls, reasoning)
     }
 
     /**
@@ -131,104 +144,109 @@ object LlmClient {
     ): Reply {
         val started = System.currentTimeMillis()
         val conn = open(cfg, buildBody(cfg, msgs, stream = true))
-        val code = conn.responseCode
-        if (code !in 200..299) {
-            val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-            throw IOException("HTTP $code ${err.take(300)}")
-        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                throw IOException("HTTP $code ${err.take(300)}")
+            }
 
-        val sb = StringBuilder()
-        val reasoning = StringBuilder()
-        val callAccs = LinkedHashMap<Int, ToolCallAcc>()
-        var firstTokenAt = 0L
-        var lastTokenAt = 0L
-        var usage: Usage? = null
-        conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-            while (true) {
-                val line = reader.readLine() ?: break
-                val trimmed = line.trim()
-                if (!trimmed.startsWith("data:")) continue
-                val data = trimmed.removePrefix("data:").trim()
-                if (data == "[DONE]") break
-                if (data.isEmpty()) continue
-                val chunk = try {
-                    JSONObject(data)
-                } catch (e: Exception) {
-                    continue
-                }
-                if (chunk.has("usage") && !chunk.isNull("usage")) {
-                    val u = parseUsage(chunk, 0)
-                    if (u.promptTokens > 0 || u.completionTokens > 0) usage = u
-                }
-                val choices = chunk.optJSONArray("choices") ?: continue
-                val delta = choices.optJSONObject(0)?.optJSONObject("delta") ?: continue
+            val sb = StringBuilder()
+            val reasoning = StringBuilder()
+            val callAccs = LinkedHashMap<Int, ToolCallAcc>()
+            var firstTokenAt = 0L
+            var lastTokenAt = 0L
+            var usage: Usage? = null
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    val trimmed = line.trim()
+                    if (!trimmed.startsWith("data:")) continue
+                    val data = trimmed.removePrefix("data:").trim()
+                    if (data == "[DONE]") break
+                    if (data.isEmpty()) continue
+                    val chunk = try {
+                        JSONObject(data)
+                    } catch (e: Exception) {
+                        continue
+                    }
+                    if (chunk.has("usage") && !chunk.isNull("usage")) {
+                        val u = parseUsage(chunk, 0)
+                        if (u.promptTokens > 0 || u.completionTokens > 0) usage = u
+                    }
+                    val choices = chunk.optJSONArray("choices") ?: continue
+                    val delta = choices.optJSONObject(0)?.optJSONObject("delta") ?: continue
 
-                // DeepSeek streams the chain of thought separately.
-                if (!delta.isNull("reasoning_content")) {
-                    val piece = delta.optString("reasoning_content", "")
-                    if (piece.isNotEmpty()) {
+                    // DeepSeek streams the chain of thought separately.
+                    if (!delta.isNull("reasoning_content")) {
+                        val piece = delta.optString("reasoning_content", "")
+                        if (piece.isNotEmpty()) {
+                            val now = System.currentTimeMillis()
+                            if (firstTokenAt == 0L) firstTokenAt = now
+                            lastTokenAt = now
+                            reasoning.append(piece)
+                            onReasoning(piece)
+                        }
+                    }
+
+                    // Native tool calls stream as fragments indexed by call.
+                    val toolDeltas = delta.optJSONArray("tool_calls")
+                    if (toolDeltas != null) {
+                        for (i in 0 until toolDeltas.length()) {
+                            val part = toolDeltas.optJSONObject(i) ?: continue
+                            val index = part.optInt("index", i)
+                            val acc = callAccs.getOrPut(index) { ToolCallAcc() }
+                            if (part.has("id")) acc.id = part.optString("id")
+                            val fn = part.optJSONObject("function")
+                            if (fn != null) {
+                                if (fn.has("name")) acc.name = fn.optString("name")
+                                if (fn.has("arguments")) acc.args.append(fn.optString("arguments"))
+                            }
+                        }
                         val now = System.currentTimeMillis()
                         if (firstTokenAt == 0L) firstTokenAt = now
                         lastTokenAt = now
-                        reasoning.append(piece)
-                        onReasoning(piece)
                     }
-                }
 
-                // Native tool calls stream as fragments indexed by call.
-                val toolDeltas = delta.optJSONArray("tool_calls")
-                if (toolDeltas != null) {
-                    for (i in 0 until toolDeltas.length()) {
-                        val part = toolDeltas.optJSONObject(i) ?: continue
-                        val index = part.optInt("index", i)
-                        val acc = callAccs.getOrPut(index) { ToolCallAcc() }
-                        if (part.has("id")) acc.id = part.optString("id")
-                        val fn = part.optJSONObject("function")
-                        if (fn != null) {
-                            if (fn.has("name")) acc.name = fn.optString("name")
-                            if (fn.has("arguments")) acc.args.append(fn.optString("arguments"))
-                        }
-                    }
+                    if (delta.isNull("content")) continue
+                    val piece = delta.optString("content", "")
+                    if (piece.isEmpty()) continue
                     val now = System.currentTimeMillis()
                     if (firstTokenAt == 0L) firstTokenAt = now
                     lastTokenAt = now
+                    sb.append(piece)
+                    onDelta(piece)
                 }
-
-                if (delta.isNull("content")) continue
-                val piece = delta.optString("content", "")
-                if (piece.isEmpty()) continue
-                val now = System.currentTimeMillis()
-                if (firstTokenAt == 0L) firstTokenAt = now
-                lastTokenAt = now
-                sb.append(piece)
-                onDelta(piece)
             }
-        }
 
-        val finished = System.currentTimeMillis()
-        val text = sb.toString()
-        val calls = callAccs.entries.sortedBy { it.key }.map { (index, acc) ->
-            LlmClient.ToolCall(
-                acc.id.ifBlank { "call_$index" },
-                acc.name,
-                acc.args.toString()
+            val finished = System.currentTimeMillis()
+            val text = sb.toString()
+            val calls = callAccs.entries.sortedBy { it.key }.map { (index, acc) ->
+                LlmClient.ToolCall(
+                    acc.id.ifBlank { "call_$index" },
+                    acc.name,
+                    acc.args.toString()
+                )
+            }
+            return Reply(
+                text.ifBlank { if (calls.isEmpty()) "(empty response)" else "" },
+                Usage(
+                    promptTokens = usage?.promptTokens ?: 0,
+                    completionTokens = usage?.completionTokens
+                        ?: TokenBudget.text(text).toLong(),
+                    cacheHitTokens = usage?.cacheHitTokens ?: 0,
+                    cacheMissTokens = usage?.cacheMissTokens ?: 0,
+                    elapsedMs = finished - started,
+                    firstTokenMs = if (firstTokenAt > 0) firstTokenAt - started else 0,
+                    decodeMs = if (firstTokenAt > 0) lastTokenAt - firstTokenAt else 0
+                ),
+                calls,
+                reasoning.toString()
             )
+        } finally {
+            conn.disconnect()
+            activeConnection.compareAndSet(conn, null)
         }
-        return Reply(
-            text.ifBlank { if (calls.isEmpty()) "(empty response)" else "" },
-            Usage(
-                promptTokens = usage?.promptTokens ?: 0,
-                completionTokens = usage?.completionTokens
-                    ?: TokenBudget.text(text).toLong(),
-                cacheHitTokens = usage?.cacheHitTokens ?: 0,
-                cacheMissTokens = usage?.cacheMissTokens ?: 0,
-                elapsedMs = finished - started,
-                firstTokenMs = if (firstTokenAt > 0) firstTokenAt - started else 0,
-                decodeMs = if (firstTokenAt > 0) lastTokenAt - firstTokenAt else 0
-            ),
-            calls,
-            reasoning.toString()
-        )
     }
 
     private class ToolCallAcc(
@@ -400,7 +418,14 @@ object LlmClient {
         if (cfg.apiKey.isNotBlank()) {
             conn.setRequestProperty("Authorization", "Bearer ${cfg.apiKey}")
         }
-        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        activeConnection.getAndSet(conn)?.disconnect()
+        try {
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        } catch (e: Exception) {
+            conn.disconnect()
+            activeConnection.compareAndSet(conn, null)
+            throw e
+        }
         return conn
     }
 

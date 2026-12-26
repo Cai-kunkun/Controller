@@ -2,7 +2,6 @@ package dev.arrbrants.controller.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
@@ -17,7 +16,6 @@ object SecurePrefs {
 
     private const val FILE = "secure_prefs"
     private const val KEY_API = "api_key"
-    private const val TAG = "SecurePrefs"
 
     @Volatile
     private var cached: SharedPreferences? = null
@@ -38,9 +36,6 @@ object SecurePrefs {
             cached = prefs
             prefs
         } catch (e: Exception) {
-            // Keystore not available (rare). Callers fall back to the legacy
-            // store so the app stays usable, but nothing is silently migrated.
-            Log.e(TAG, "Encrypted preferences unavailable", e)
             null
         }
     }
@@ -50,7 +45,8 @@ object SecurePrefs {
 
     fun apiKey(context: Context): String {
         val app = context.applicationContext
-        val stored = encrypted(app)?.getString(KEY_API, null)
+        val secure = encrypted(app) ?: return ""
+        val stored = secure.getString(KEY_API, null)
         if (!stored.isNullOrEmpty()) return stored
 
         val old = legacy(app).getString(KEY_API, null)
@@ -64,12 +60,10 @@ object SecurePrefs {
     fun setApiKey(context: Context, value: String) {
         val app = context.applicationContext
         val encryptedPrefs = encrypted(app)
-        if (encryptedPrefs != null) {
-            encryptedPrefs.edit().putString(KEY_API, value).apply()
-            // Drop any plaintext copy left by an older build.
-            legacy(app).edit().remove(KEY_API).apply()
-        } else {
-            legacy(app).edit().putString(KEY_API, value).apply()
-        }
+        checkNotNull(encryptedPrefs) {
+            "Secure storage is unavailable; the API key was not saved"
+        }.edit().putString(KEY_API, value).apply()
+        // Drop any plaintext copy left by an older build only after secure save succeeds.
+        legacy(app).edit().remove(KEY_API).apply()
     }
 }

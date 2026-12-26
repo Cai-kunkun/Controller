@@ -1,6 +1,7 @@
 package dev.arrbrants.controller.agent
 
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.TimeUnit
 
 /**
@@ -9,6 +10,8 @@ import java.util.concurrent.TimeUnit
  * screencap / input actions.
  */
 object RootShell {
+
+    private val activeProcess = AtomicReference<Process?>(null)
 
     /** KernelSU hides `su` from app namespaces and redirects execve instead; try several paths. */
     private val SU_CANDIDATES = listOf(
@@ -39,56 +42,71 @@ object RootShell {
         return readProcessBytes(process, timeoutMs, command)
     }
 
+    /** Interrupts the currently running root or Shizuku process, if any. */
+    fun cancelActive() {
+        activeProcess.getAndSet(null)?.destroyForcibly()
+    }
+
     /** Shared by the root, Shizuku and ADB backends. */
     internal fun readProcessBytes(process: Process, timeoutMs: Long, command: String): ByteArray {
+        activeProcess.set(process)
         val err = StringBuilder()
-        val pumpErr = Thread {
-            try {
-                process.errorStream.bufferedReader().forEachLine { err.appendLine(it) }
-            } catch (e: Exception) {
-                // Stream closed; nothing to do.
+        try {
+            val pumpErr = Thread {
+                try {
+                    process.errorStream.bufferedReader().forEachLine { err.appendLine(it) }
+                } catch (e: Exception) {
+                    // Stream closed; nothing to do.
+                }
             }
+            pumpErr.start()
+            val bytes = process.inputStream.readBytes()
+            if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                throw IOException("Command timed out: $command")
+            }
+            pumpErr.join(500)
+            if (bytes.isEmpty() && process.exitValue() != 0) {
+                throw IOException(err.toString().trim().ifBlank { "Command failed (${process.exitValue()})" })
+            }
+            return bytes
+        } finally {
+            activeProcess.compareAndSet(process, null)
         }
-        pumpErr.start()
-        val bytes = process.inputStream.readBytes()
-        if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
-            process.destroyForcibly()
-            throw IOException("Command timed out: $command")
-        }
-        pumpErr.join(500)
-        if (bytes.isEmpty() && process.exitValue() != 0) {
-            throw IOException(err.toString().trim().ifBlank { "Command failed (${process.exitValue()})" })
-        }
-        return bytes
     }
 
     /** Shared by the root and Shizuku backends. */
     internal fun runProcess(process: Process, timeoutMs: Long): Result {
+        activeProcess.set(process)
         val out = StringBuilder()
         val err = StringBuilder()
-        val pumpOut = Thread {
-            try {
-                process.inputStream.bufferedReader().forEachLine { out.appendLine(it) }
-            } catch (e: Exception) {
-                // Stream closed (e.g. after a timeout kill); nothing to do.
+        try {
+            val pumpOut = Thread {
+                try {
+                    process.inputStream.bufferedReader().forEachLine { out.appendLine(it) }
+                } catch (e: Exception) {
+                    // Stream closed (e.g. after a timeout kill); nothing to do.
+                }
             }
-        }
-        val pumpErr = Thread {
-            try {
-                process.errorStream.bufferedReader().forEachLine { err.appendLine(it) }
-            } catch (e: Exception) {
-                // Same as above.
+            val pumpErr = Thread {
+                try {
+                    process.errorStream.bufferedReader().forEachLine { err.appendLine(it) }
+                } catch (e: Exception) {
+                    // Same as above.
+                }
             }
+            pumpOut.start()
+            pumpErr.start()
+            if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                throw IOException("Command timed out")
+            }
+            pumpOut.join(500)
+            pumpErr.join(500)
+            return Result(process.exitValue(), out.toString().trim(), err.toString().trim())
+        } finally {
+            activeProcess.compareAndSet(process, null)
         }
-        pumpOut.start()
-        pumpErr.start()
-        if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
-            process.destroyForcibly()
-            throw IOException("Command timed out")
-        }
-        pumpOut.join(500)
-        pumpErr.join(500)
-        return Result(process.exitValue(), out.toString().trim(), err.toString().trim())
     }
 
     private fun startSu(command: String): Process {

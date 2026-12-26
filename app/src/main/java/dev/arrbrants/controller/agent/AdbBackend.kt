@@ -12,6 +12,8 @@ object AdbBackend {
 
     @Volatile private var connected = false
     @Volatile private var manager: AdbManager? = null
+    @Volatile private var activeStream: io.github.muntashirakon.adb.AdbStream? = null
+    @Volatile private var activeFuture: java.util.concurrent.Future<*>? = null
     private val executor = Executors.newSingleThreadExecutor()
 
     fun isAvailable(): Boolean = connected
@@ -51,6 +53,7 @@ object AdbBackend {
 
     @Synchronized
     fun disconnect() {
+        cancelActive()
         try {
             manager?.close()
         } catch (e: Throwable) {
@@ -59,16 +62,28 @@ object AdbBackend {
         connected = false
     }
 
+    fun cancelActive() {
+        activeFuture?.cancel(true)
+        activeFuture = null
+        try {
+            activeStream?.close()
+        } catch (ignored: Exception) {
+        }
+        activeStream = null
+    }
+
     fun exec(command: String, timeoutMs: Long): RootShell.Result {
         if (!connected) return RootShell.Result(1, "", "ADB is not connected")
         val mgr = manager ?: return RootShell.Result(1, "", "ADB is not connected")
         var stream: io.github.muntashirakon.adb.AdbStream? = null
         return try {
             stream = mgr.openStream("shell:$command")
+            activeStream = stream
             val streamRef = stream
             val future = executor.submit<String> {
                 streamRef.openInputStream().bufferedReader().use { it.readText() }
             }
+            activeFuture = future
             val output = future.get(timeoutMs, TimeUnit.MILLISECONDS)
             RootShell.Result(0, output.trim(), "")
         } catch (e: TimeoutException) {
@@ -76,6 +91,8 @@ object AdbBackend {
                 stream?.close()
             } catch (ignored: Exception) {
             }
+            if (activeStream === stream) activeStream = null
+            activeFuture = null
             RootShell.Result(1, "", "ADB command timed out")
         } catch (e: Throwable) {
             RootShell.Result(1, "", e.message ?: "ADB command failed")
@@ -88,10 +105,12 @@ object AdbBackend {
         var stream: io.github.muntashirakon.adb.AdbStream? = null
         try {
             stream = mgr.openStream("shell:$command")
+            activeStream = stream
             val streamRef = stream
             val future = executor.submit<ByteArray> {
                 streamRef.openInputStream().readBytes()
             }
+            activeFuture = future
             return future.get(timeoutMs, TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
             throw java.io.IOException("ADB command timed out")
@@ -100,6 +119,8 @@ object AdbBackend {
                 stream?.close()
             } catch (ignored: Exception) {
             }
+            if (activeStream === stream) activeStream = null
+            activeFuture = null
         }
     }
 }

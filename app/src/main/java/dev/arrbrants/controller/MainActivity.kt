@@ -16,6 +16,7 @@ import dev.arrbrants.controller.llm.ModelCatalog
 import dev.arrbrants.controller.llm.TokenBudget
 import dev.arrbrants.controller.ui.ChatAdapter
 import dev.arrbrants.controller.ui.ConversationAdapter
+import dev.arrbrants.controller.util.AppExecutors
 import android.Manifest
 import android.content.Intent
 import android.content.SharedPreferences
@@ -39,6 +40,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -229,7 +231,9 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(liveRefresh)
         // While the agent runs, the service owns the store; don't overwrite it.
         if (!AgentService.running) {
-            ConversationStore.saveAll(prefs, conversations)
+            conversations.find { it.id == currentId }?.let {
+                ConversationStore.saveConversation(prefs, it)
+            }
         }
         AppPrefs.setCurrentConversation(this, currentId)
     }
@@ -276,7 +280,7 @@ class MainActivity : AppCompatActivity() {
             currentId = -1L
             refreshUi()
         }
-        ConversationStore.saveAll(prefs, conversations)
+        ConversationStore.deleteConversation(prefs, conv.id)
         refreshDrawer()
     }
 
@@ -318,7 +322,7 @@ class MainActivity : AppCompatActivity() {
         list.scrollToPosition(index)
         busy = true
 
-        Thread {
+        AppExecutors.io {
             val requestMessages = MessageMapper.chat(
                 this, snapshot, AgentProtocol.systemPrompt(AppPrefs.persona(this))
             )
@@ -408,7 +412,7 @@ class MainActivity : AppCompatActivity() {
                 refreshUi()
                 refreshDrawer()
             }
-        }.start()
+        }
     }
 
     /**
@@ -452,11 +456,20 @@ class MainActivity : AppCompatActivity() {
 
     /** Hands the conversation to the foreground service for tools/screenshots. */
     private fun startAgent(index: Int, conversationId: Long) {
-        updateBubble(index, getString(R.string.agent_auto_start))
-        ensureNotificationPermission()
-        AgentService.start(this, conversationId)
-        invalidateOptionsMenu()
-        moveTaskToBack(true)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.agent_privacy_title)
+            .setMessage(getString(R.string.agent_privacy_message, AppPrefs.config(this).baseUrl))
+            .setNegativeButton(android.R.string.cancel) { _, _ ->
+                updateBubble(index, getString(R.string.agent_privacy_cancelled))
+            }
+            .setPositiveButton(R.string.agent_privacy_continue) { _, _ ->
+                updateBubble(index, getString(R.string.agent_auto_start))
+                ensureNotificationPermission()
+                AgentService.start(this, conversationId)
+                invalidateOptionsMenu()
+                moveTaskToBack(true)
+            }
+            .show()
     }
 
     /** Updates one bubble in place while a reply streams in. */
@@ -492,7 +505,7 @@ class MainActivity : AppCompatActivity() {
     /** Copies picked documents into app storage and stages them for the next send. */
     private fun importAttachments(uris: List<Uri>) {
         val conversationId = currentId
-        Thread {
+        AppExecutors.io {
             val imported = ArrayList<Attachment>()
             for (uri in uris) {
                 try {
@@ -508,7 +521,7 @@ class MainActivity : AppCompatActivity() {
                     refreshPending()
                 }
             }
-        }.start()
+        }
     }
 
     private fun refreshPending() {
@@ -567,7 +580,8 @@ class MainActivity : AppCompatActivity() {
             conversations.add(0, conv)
             currentId = conv.id
         }
-        ConversationStore.saveAll(prefs, conversations)
+        val current = conversations.find { it.id == currentId }
+        if (current != null) ConversationStore.saveConversation(prefs, current)
         AppPrefs.setCurrentConversation(this, currentId)
     }
 
@@ -657,7 +671,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         chipModel.text = getString(R.string.model_loading)
-        Thread {
+        AppExecutors.io {
             val models = ModelCatalog.list(cfg)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -668,7 +682,7 @@ class MainActivity : AppCompatActivity() {
                     showModelMenu(models)
                 }
             }
-        }.start()
+        }
     }
 
     private fun showModelMenu(models: List<String>) {
@@ -741,7 +755,7 @@ class MainActivity : AppCompatActivity() {
         if (balanceLoading) return
         balanceLoading = true
         lastBalanceFetch = now
-        Thread {
+        AppExecutors.io {
             val balance = DeepSeekBalance.fetch(cfg.baseUrl, cfg.apiKey)
             runOnUiThread {
                 balanceLoading = false
@@ -753,7 +767,7 @@ class MainActivity : AppCompatActivity() {
                     balanceText.visibility = View.VISIBLE
                 }
             }
-        }.start()
+        }
     }
 
 }

@@ -30,6 +30,15 @@
     <string name="agent_step">Step %1$d · %2$s</string>
     <string name="agent_sequence">%1$d/%2$d · %3$s</string>
     <string name="agent_stopping">Stopping…</string>
+    <string name="agent_confirm_title">Confirmation required</string>
+    <string name="agent_confirm_action">Confirm sensitive action: %1$s</string>
+    <string name="agent_confirm_button">Confirm</string>
+    <string name="agent_confirm_text_input">Enter text into a field</string>
+    <string name="agent_privacy_title">Screen sharing notice</string>
+    <string name="agent_privacy_message">Controller will capture your screen and send screenshots to the configured model endpoint (%1$s) while this automation runs. Screenshots may contain sensitive information.</string>
+    <string name="agent_privacy_continue">Continue</string>
+    <string name="agent_privacy_cancelled">Automation cancelled before screen sharing started.</string>
+    <string name="secure_storage_unavailable">Secure storage is unavailable. Your API key was not saved.</string>
     <string name="agent_stopped">⏹ Stopped after %1$d steps.</string>
     <string name="agent_max_steps">⏹ Reached the %1$d-step limit.</string>
     <string name="agent_repeat_stop">⏹ Stopped: the same action repeated too many times without progress.</string>

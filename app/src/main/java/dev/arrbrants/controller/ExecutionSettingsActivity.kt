@@ -14,6 +14,7 @@ import dev.arrbrants.controller.agent.AdbBackend
 import dev.arrbrants.controller.agent.Shell
 import dev.arrbrants.controller.agent.ShizukuBackend
 import dev.arrbrants.controller.data.AppPrefs
+import dev.arrbrants.controller.util.AppExecutors
 import rikka.shizuku.Shizuku
 
 /** Root, Shizuku or ADB wireless debugging. */
@@ -108,7 +109,7 @@ class ExecutionSettingsActivity : AppCompatActivity() {
                 // Probing `su` can block for seconds and may show a root prompt,
                 // so never do it on the main thread.
                 status.text = getString(R.string.exec_checking)
-                Thread {
+                AppExecutors.io {
                     val granted = Shell.isAvailable()
                     runOnUiThread {
                         if (isFinishing || isDestroyed || mode != "root") return@runOnUiThread
@@ -117,7 +118,7 @@ class ExecutionSettingsActivity : AppCompatActivity() {
                             else R.string.exec_root_not_granted
                         )
                     }
-                }.start()
+                }
             }
         }
 
@@ -155,7 +156,7 @@ class ExecutionSettingsActivity : AppCompatActivity() {
                     return@setPositiveButton
                 }
                 Toast.makeText(this, R.string.exec_adb_pairing, Toast.LENGTH_SHORT).show()
-                Thread {
+                AppExecutors.io {
                     val ok = AdbBackend.pair(this, pairingPort, pairingCode)
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
@@ -166,7 +167,7 @@ class ExecutionSettingsActivity : AppCompatActivity() {
                         ).show()
                         updateUi()
                     }
-                }.start()
+                }
             }
             .setNegativeButton(R.string.plugins_cancel, null)
             .show()
@@ -179,7 +180,7 @@ class ExecutionSettingsActivity : AppCompatActivity() {
             return
         }
         Toast.makeText(this, R.string.exec_adb_connecting, Toast.LENGTH_SHORT).show()
-        Thread {
+        AppExecutors.io {
             val ok = AdbBackend.connect(this)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -190,7 +191,7 @@ class ExecutionSettingsActivity : AppCompatActivity() {
                 ).show()
                 updateUi()
             }
-        }.start()
+        }
     }
 
     private companion object {

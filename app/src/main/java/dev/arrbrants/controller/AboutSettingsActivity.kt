@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.arrbrants.controller.data.UpdateChecker
+import dev.arrbrants.controller.util.AppExecutors
 
 class AboutSettingsActivity : AppCompatActivity() {
 
@@ -34,7 +35,7 @@ class AboutSettingsActivity : AppCompatActivity() {
         val button = findViewById<View>(R.id.btnCheckUpdate)
         button.isEnabled = false
         Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show()
-        Thread {
+        AppExecutors.io {
             val result = UpdateChecker.check(currentVersion)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -47,7 +48,7 @@ class AboutSettingsActivity : AppCompatActivity() {
                         Toast.makeText(this, R.string.update_error, Toast.LENGTH_LONG).show()
                 }
             }
-        }.start()
+        }
     }
 
     private fun showUpdate(info: UpdateChecker.Info) {

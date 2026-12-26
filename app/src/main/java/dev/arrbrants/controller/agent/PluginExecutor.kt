@@ -14,13 +14,23 @@ import java.net.URL
 class PluginExecutor(
     private val context: Context,
     private val actions: ActionExecutor?,
+    private val isStopRequested: () -> Boolean = { false },
+    private val requestConfirmation: (AgentProtocol.Action) -> Boolean = { true },
     private val onProgress: (String) -> Unit = {}
 ) {
+
+    @Volatile private var activeConnection: HttpURLConnection? = null
+
+    fun cancel() {
+        activeConnection?.disconnect()
+        activeConnection = null
+    }
 
     fun run(plugin: Plugin, args: JSONObject): String {
         val output = StringBuilder()
         var last = ""
         for ((index, step) in plugin.steps.withIndex()) {
+            if (isStopRequested()) return "stopped"
             onProgress("${plugin.name}: ${index + 1}/${plugin.steps.size} ${step.type}")
             val result = try {
                 when (step.type) {
@@ -52,8 +62,10 @@ class PluginExecutor(
     }
 
     private fun http(step: PluginStep, args: JSONObject, last: String): String {
+        if (isStopRequested()) return "$ERROR stopped"
         val url = fill(step.url.orEmpty(), args, last)
         val conn = URL(url).openConnection() as HttpURLConnection
+        activeConnection = conn
         return try {
             conn.requestMethod = step.method ?: "GET"
             conn.connectTimeout = 10_000
@@ -72,12 +84,14 @@ class PluginExecutor(
                 }
             }
             val code = conn.responseCode
+            if (isStopRequested()) return "$ERROR stopped"
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code in 200..299) body.take(4000)
             else "$ERROR HTTP $code ${body.take(500)}"
         } finally {
             conn.disconnect()
+            if (activeConnection === conn) activeConnection = null
         }
     }
 
@@ -90,6 +104,9 @@ class PluginExecutor(
             "wait" -> AgentProtocol.Action.Wait(step.ms ?: 1000)
             "key" -> AgentProtocol.Action.Key(fill(step.text.orEmpty(), args, last))
             else -> return "$ERROR unknown action"
+        }
+        if (AgentProtocol.requiresConfirmation(action) && !requestConfirmation(action)) {
+            return "$ERROR user declined confirmation"
         }
         val error = executor.execute(action)
         return error?.let { "$ERROR $it" } ?: "ok"

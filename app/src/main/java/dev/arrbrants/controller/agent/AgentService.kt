@@ -47,6 +47,8 @@ class AgentService : Service() {
         private const val COMPACT_AT = 0.90
         /** How many of the most recent exchanges survive a compaction (3 steps). */
         private const val KEEP_TAIL_MESSAGES = 6
+        /** Keep only a few live screenshots in the prompt; older visual state is obsolete. */
+        private const val MAX_LIVE_SCREENSHOTS = 3
         /** Cap the per-conversation action log carried into a compaction summary. */
         private const val STEP_LOG_MAX = 200
         /** Belt-and-braces cap in case the provider reports no token usage at all. */
@@ -57,12 +59,11 @@ class AgentService : Service() {
         private const val REPEAT_STOP = 10
         const val ACTION_START = "dev.arrbrants.controller.AGENT_START"
         const val ACTION_STOP = "dev.arrbrants.controller.AGENT_STOP"
+        const val ACTION_CONFIRM = "dev.arrbrants.controller.AGENT_CONFIRM"
 
         /** True while the loop is executing; read by the UI. */
         @Volatile var running = false
             private set
-
-        @Volatile private var stopRequested = false
 
         fun start(context: Context, conversationId: Long) {
             val intent = Intent(context, AgentService::class.java)
@@ -84,6 +85,10 @@ class AgentService : Service() {
         }
     }
 
+    @Volatile private var stopRequested = false
+    @Volatile private var confirmationRequested = false
+    @Volatile private var confirmationGranted = false
+    @Volatile private var worker: Thread? = null
     private lateinit var prefs: SharedPreferences
     private val mainHandler = Handler(Looper.getMainLooper())
     /** Executes root actions; the service only wires progress + stop checks. */
@@ -95,7 +100,15 @@ class AgentService : Service() {
     }
     /** Runs enabled declarative plugins (shell/http/UI steps). */
     private val pluginExecutor by lazy {
-        PluginExecutor(this, executor) { text -> updateNotification(text) }
+        PluginExecutor(
+            this,
+            executor,
+            isStopRequested = { stopRequested },
+            requestConfirmation = { action ->
+                awaitUserConfirmation(action, AgentProtocol.describe(action))
+            },
+            onProgress = { text -> updateNotification(text) }
+        )
     }
     /** Kept as a field so a running sequence can refresh the banner per action. */
     private var overlay: AgentOverlay? = null
@@ -119,17 +132,30 @@ class AgentService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopRequested = true
+                synchronized(confirmationLock) { confirmationLock.notifyAll() }
+                LlmClient.cancelActiveRequest()
+                pluginExecutor.cancel()
+                Shell.cancelActive()
+                worker?.interrupt()
                 if (running) updateNotification(getString(R.string.agent_stopping)) else stopSelf()
+            }
+            ACTION_CONFIRM -> {
+                synchronized(confirmationLock) {
+                    confirmationGranted = true
+                    confirmationLock.notifyAll()
+                }
             }
             else -> {
                 val conversationId = intent?.getLongExtra(EXTRA_CONVERSATION, -1L) ?: -1L
                 if (conversationId < 0 || running) {
                     stopSelf()
                 } else {
+                    running = true
                     stopRequested = false
                     createChannel()
                     startForeground(NOTIF_ID, buildNotification(getString(R.string.agent_starting)))
-                    Thread { runAgent(conversationId) }.start()
+                    worker = Thread({ runAgent(conversationId) }, "controller-agent")
+                    worker?.start()
                 }
             }
         }
@@ -137,7 +163,6 @@ class AgentService : Service() {
     }
 
     private fun runAgent(conversationId: Long) {
-        running = true
         lastPromptTokens = 0L
         lastReasoningText = ""
         pendingToolCallIds = emptyList()
@@ -239,6 +264,7 @@ class AgentService : Service() {
                     )
                 }
                 msgs.add(userMsg)
+                trimOldScreenshots(msgs)
                 val parsed = try {
                     requestAction(cfg, msgs, conversationId)
                 } catch (e: PluginHandled) {
@@ -324,10 +350,14 @@ class AgentService : Service() {
                 }
 
                 val desc = AgentProtocol.describe(action)
+                val displayDesc = if (AgentProtocol.containsTextInput(action)) {
+                    getString(R.string.agent_confirm_text_input)
+                } else desc
                 val header = getString(R.string.agent_step, step, desc)
                 val shotPath = ScreenCapture.saveShot(app, conversationId, shot.jpeg)
                 val thought = AgentProtocol.cleanThought(screenStep.thought)
-                val bubble = if (thought.isBlank()) header else "$header\n$thought"
+                val safeHeader = getString(R.string.agent_step, step, displayDesc)
+                val bubble = if (thought.isBlank()) safeHeader else "$safeHeader\n$thought"
                 appendMessage(
                     conversationId,
                     ChatMessage(
@@ -338,8 +368,8 @@ class AgentService : Service() {
                         reasoning = reasoningOrNull()
                     )
                 )
-                updateNotification(header)
-                overlay?.update(getString(R.string.agent_running, step), desc, screenStep.thought)
+                updateNotification(safeHeader)
+                overlay?.update(getString(R.string.agent_running, step), displayDesc, screenStep.thought)
 
                 // Stuck-loop guard: same kind of action over and over without progress.
                 val signature = AgentProtocol.actionSignature(action)
@@ -361,10 +391,16 @@ class AgentService : Service() {
                     break
                 }
 
+                if (AgentProtocol.requiresConfirmation(action) && !awaitUserConfirmation(action, displayDesc)) {
+                    if (stopRequested) break
+                    lastResult = "user declined confirmation"
+                    finishToolCalls(msgs, lastResult ?: "user declined confirmation")
+                    continue
+                }
                 val failure = executor.execute(action, getString(R.string.agent_running, step))
                 lastResult = failure ?: "ok"
                 finishToolCalls(msgs, lastResult)
-                stepLog.add("$step. ${AgentProtocol.describe(action)} → ${failure ?: "ok"}")
+                stepLog.add("$step. $displayDesc → ${failure ?: "ok"}")
                 if (stepLog.size > STEP_LOG_MAX) stepLog.removeAt(0)
 
                 if (!stopRequested) Thread.sleep(STEP_DELAY_MS)
@@ -381,17 +417,52 @@ class AgentService : Service() {
                 )
             }
         } catch (e: Exception) {
-            appendMessage(
-                conversationId,
-                ChatMessage("assistant", getString(R.string.agent_error, e.message ?: "unknown error"))
-            )
+            if (!stopRequested) {
+                appendMessage(
+                    conversationId,
+                    ChatMessage("assistant", getString(R.string.agent_error, e.message ?: "unknown error"))
+                )
+            }
         } finally {
             running = false
             stopRequested = false
+            worker = null
+            confirmationRequested = false
+            confirmationGranted = false
             overlay?.let { o -> mainHandler.postDelayed({ o.dismiss() }, 4000) }
             updateNotification(getString(R.string.agent_finished), ongoing = false)
             stopForeground(STOP_FOREGROUND_DETACH)
             stopSelf()
+        }
+    }
+
+    private val confirmationLock = Object()
+
+    /** Waits on a notification action so sensitive input is never sent unattended. */
+    private fun awaitUserConfirmation(action: AgentProtocol.Action, description: String): Boolean {
+        synchronized(confirmationLock) {
+            confirmationRequested = true
+            confirmationGranted = false
+            val safeDescription = description.takeIf { !AgentProtocol.containsTextInput(action) }
+                ?: getString(R.string.agent_confirm_text_input)
+            updateNotification(getString(R.string.agent_confirm_action, safeDescription.take(100)))
+            overlay?.update(getString(R.string.agent_confirm_title), safeDescription.take(100), null)
+            overlay?.setConfirmationVisible(true) {
+                synchronized(confirmationLock) {
+                    confirmationGranted = true
+                    confirmationLock.notifyAll()
+                }
+            }
+            while (!confirmationGranted && !stopRequested) {
+                try {
+                    confirmationLock.wait()
+                } catch (_: InterruptedException) {
+                    if (stopRequested) break
+                }
+            }
+            overlay?.setConfirmationVisible(false)
+            confirmationRequested = false
+            return confirmationGranted && !stopRequested
         }
     }
 
@@ -406,6 +477,19 @@ class AgentService : Service() {
         var total = 0L
         for (m in msgs) total += m.approxTokens
         return total
+    }
+
+    /** Removes image payloads from older step messages while retaining their text/action history. */
+    private fun trimOldScreenshots(msgs: MutableList<LlmClient.Msg>) {
+        var imagesSeen = 0
+        for (index in msgs.indices.reversed()) {
+            val msg = msgs[index]
+            if (msg.imageDataUrls.isEmpty()) continue
+            imagesSeen++
+            if (imagesSeen > MAX_LIVE_SCREENSHOTS) {
+                msgs[index] = msg.copy(imageDataUrls = emptyList(), imageTokens = 0)
+            }
+        }
     }
 
     /**
@@ -651,7 +735,7 @@ class AgentService : Service() {
             Intent(this, AgentService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_agent)
             .setContentTitle(getString(R.string.agent_notif_title))
             .setContentText(text)
@@ -659,7 +743,15 @@ class AgentService : Service() {
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .addAction(0, getString(R.string.agent_stop), stop)
-            .build()
+        if (confirmationRequested) {
+            val confirm = PendingIntent.getService(
+                this, 2,
+                Intent(this, AgentService::class.java).setAction(ACTION_CONFIRM),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            builder.addAction(0, getString(R.string.agent_confirm_button), confirm)
+        }
+        return builder.build()
     }
 
     private fun updateNotification(text: String, ongoing: Boolean = true) {

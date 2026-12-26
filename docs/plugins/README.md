@@ -33,7 +33,7 @@ disabled until you enable it. Enabled plugins are exposed to the model as
 
 | type | fields |
 |---|---|
-| `shell` | `command` — run through `su` (20s timeout) |
+| `shell` | `command` — run through the selected Root / Shizuku / ADB backend (20s timeout) |
 | `http` | `method` (`GET`/`POST`), `url`, optional `headers`, `body` |
 | `action` | `action` = `tap` (`x`,`y`) / `tap_text` (`text`) / `text` (`text`) / `wait` (`ms`) / `key` (`text`) |
 
@@ -45,5 +45,8 @@ sent back to the model.
 
 - Imported plugins are **disabled by default**.
 - Enabling a plugin with `shell` or `http` steps asks for confirmation.
-- `shell` runs as root; only enable plugins you have reviewed.
+- `shell` uses the currently selected execution backend and may have elevated privileges;
+  only enable plugins you have reviewed.
+- Sensitive UI actions invoked by a plugin use the same runtime confirmation gate as
+  normal agent actions.
 - Plugin calls are recorded in the conversation and the Stop button still works.

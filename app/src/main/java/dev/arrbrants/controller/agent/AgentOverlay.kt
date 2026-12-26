@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.Button
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -66,6 +67,26 @@ class AgentOverlay(private val context: Context) {
         val thoughtView = v.findViewById<TextView>(R.id.overlayThought)
         thoughtView.text = thought.orEmpty()
         thoughtView.visibility = if (thought.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+
+    /** Makes the banner an explicit confirmation surface while the agent is paused. */
+    fun setConfirmationVisible(visible: Boolean, onConfirm: (() -> Unit)? = null) = onMainSync {
+        val v = view ?: return@onMainSync
+        val button = v.findViewById<Button>(R.id.overlayConfirm)
+        button.visibility = if (visible) View.VISIBLE else View.GONE
+        button.setOnClickListener(if (visible) View.OnClickListener { onConfirm?.invoke() } else null)
+        val layoutParams = params ?: return@onMainSync
+        val touchableFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        val passiveFlags = touchableFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        layoutParams.flags = if (visible) touchableFlags else passiveFlags
+        if (attached) {
+            try {
+                windowManager.updateViewLayout(v, layoutParams)
+            } catch (_: Exception) {
+                // The overlay may have been detached during service shutdown.
+            }
+        }
     }
 
     /** Detach so the next screenshot does not contain the banner. */

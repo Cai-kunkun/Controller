@@ -8,6 +8,7 @@ import com.google.android.material.textfield.TextInputEditText
 import dev.arrbrants.controller.data.AppPrefs
 import dev.arrbrants.controller.data.SecurePrefs
 import dev.arrbrants.controller.llm.DeepSeekBalance
+import dev.arrbrants.controller.util.AppExecutors
 
 class ProviderSettingsActivity : AutoSaveSettingsActivity() {
 
@@ -42,7 +43,11 @@ class ProviderSettingsActivity : AutoSaveSettingsActivity() {
             .putString(AppPrefs.KEY_URL, url.text.toString().trim())
             .putString(AppPrefs.KEY_MODEL, model.text.toString().trim())
             .apply()
-        SecurePrefs.setApiKey(this, key.text.toString().trim())
+        try {
+            SecurePrefs.setApiKey(this, key.text.toString().trim())
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, R.string.secure_storage_unavailable, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun refreshBalance() {
@@ -53,7 +58,7 @@ class ProviderSettingsActivity : AutoSaveSettingsActivity() {
         }
         if (balanceLoading) return
         balanceLoading = true
-        Thread {
+        AppExecutors.io {
             val balance = DeepSeekBalance.fetch(cfg.baseUrl, cfg.apiKey)
             runOnUiThread {
                 balanceLoading = false
@@ -65,6 +70,6 @@ class ProviderSettingsActivity : AutoSaveSettingsActivity() {
                     keyBalance.visibility = View.VISIBLE
                 }
             }
-        }.start()
+        }
     }
 }

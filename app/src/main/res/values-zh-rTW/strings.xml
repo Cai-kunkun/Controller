@@ -29,6 +29,15 @@
     <string name="agent_running">正在執行第 %1$d 步…</string>
     <string name="agent_step">第 %1$d 步 · %2$s</string>
     <string name="agent_stopping">正在停止…</string>
+    <string name="agent_confirm_title">需要確認</string>
+    <string name="agent_confirm_action">確認敏感操作：%1$s</string>
+    <string name="agent_confirm_button">確認</string>
+    <string name="agent_confirm_text_input">在輸入框輸入內容</string>
+    <string name="agent_privacy_title">螢幕分享提示</string>
+    <string name="agent_privacy_message">自動化執行期間，Controller 會擷取螢幕並將截圖傳送到已設定的模型服務（%1$s）。截圖可能包含敏感資訊。</string>
+    <string name="agent_privacy_continue">繼續</string>
+    <string name="agent_privacy_cancelled">已取消自動化，尚未開始傳送螢幕截圖。</string>
+    <string name="secure_storage_unavailable">安全儲存空間無法使用，API 金鑰未儲存。</string>
     <string name="agent_stopped">⏹ 已停止，共執行 %1$d 步。</string>
     <string name="agent_max_steps">⏹ 已達 %1$d 步上限。</string>
     <string name="agent_repeat_stop">⏹ 已停止：同一動作反覆執行且沒有進展。</string>

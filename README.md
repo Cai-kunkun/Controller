@@ -35,9 +35,9 @@ stops it.
   clipboard + a synthetic paste.
 - **Coordinate grid** drawn on every screenshot (labeled 0-1000) so the model can ground
   taps precisely — works even in apps that hide their accessibility tree (WeChat, games, …).
-- **Memory**: a `notes` scratchpad plus the full conversation history (all previous
-  screenshots and replies) are sent every step — built for long multi-item tasks
-  (e.g. "summarize my latest three emails").
+- **Memory**: a `notes` scratchpad plus conversation history are carried across steps.
+  Only the three newest live screenshots remain attached to the active prompt; older
+  visual payloads are dropped while their text/action history is retained.
 - **Auto-compaction**: when the prompt reaches 90% of the configured context window,
   older screenshots and exchanges are replaced with a summary of the actions already
   taken (and the running notes), so long runs keep going without overrunning the model.
@@ -57,8 +57,9 @@ stops it.
   tool-calling prompt; categorized settings and an in-app update check.
 - **Attachments**: pick images or text files. Images are downscaled and sent to the
   vision model; text is inlined; other binaries are announced by name/type.
-- **Encrypted API key**: stored in Keystore-backed `EncryptedSharedPreferences`,
-  with automatic migration from older plaintext builds.
+- **Encrypted API key**: stored only in Keystore-backed `EncryptedSharedPreferences`,
+  with automatic migration from older plaintext builds. If secure storage is unavailable,
+  the key is not written to plaintext preferences.
 - **Chat UI** with conversation history, per-step screenshots, a collapsible stats
   card, and settings for any OpenAI-compatible endpoint.
 
@@ -86,7 +87,7 @@ app/src/main/java/dev/arrbrants/controller/
 ├── data/                    models + persistence
 │   ├── AppPrefs.kt          typed preference access
 │   ├── SecurePrefs.kt       Keystore-backed API key
-│   ├── ConversationStore.kt conversations/messages JSON store
+│   ├── ConversationStore.kt per-conversation history store + legacy migration
 │   ├── ChatMessage.kt, Attachment.kt
 │   ├── AttachmentStore.kt   picked files → prompt parts
 │   ├── Plugin.kt, PluginStore.kt
@@ -173,15 +174,17 @@ touching anything, so it can decide with full information.
 - One of root, Shizuku or ADB wireless debugging is required; ADB pairing needs
   Android 11+ and wireless debugging kept on.
 - Binary attachments are announced by name/type; their content is not uploaded.
-- The agent can tap and type anywhere. Watch the run and use Stop.
+- Before automation starts, Controller shows which configured endpoint will receive
+  screenshots. Sensitive text/submit/delete/payment-like actions require confirmation.
+- The Stop action disconnects active model/plugin HTTP requests and interrupts the agent loop.
 - Validated against DeepSeek V4.1 Flash through an OpenAI-compatible endpoint;
   other providers may differ in tool-call behaviour.
 
 ## Safety
 
 Root, Shizuku or ADB wireless debugging-powered automation can tap anywhere and type
-anywhere. Keep an eye on it, use the Stop button, and review the conversation log to see
-exactly what was done.
+anywhere. Controller asks before screen sharing begins and pauses for confirmation before
+sensitive actions. Keep an eye on it, use the Stop button, and review the conversation log.
 ## 中文简介
 
 Controller：截屏 → 视觉大模型分析 → 通过 root、Shizuku 或 ADB 无线调试执行操作

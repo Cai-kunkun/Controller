@@ -14,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.arrbrants.controller.data.Plugin
 import dev.arrbrants.controller.data.PluginStore
 import dev.arrbrants.controller.ui.PluginAdapter
+import dev.arrbrants.controller.util.AppExecutors
 
 /** Import, enable and delete declarative plugins. */
 class PluginsActivity : AppCompatActivity() {
@@ -55,7 +56,7 @@ class PluginsActivity : AppCompatActivity() {
     }
 
     private fun importPlugin(uri: Uri) {
-        Thread {
+        AppExecutors.io {
             val imported = PluginStore.importUri(this, uri)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -70,7 +71,7 @@ class PluginsActivity : AppCompatActivity() {
                 }
                 reload()
             }
-        }.start()
+        }
     }
 
     private fun requestToggle(plugin: Plugin, enabled: Boolean) {

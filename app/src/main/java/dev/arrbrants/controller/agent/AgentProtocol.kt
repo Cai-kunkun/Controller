@@ -444,6 +444,24 @@ object AgentProtocol {
         is Action.Ask -> "ask"
     }
 
+    /** Text entry and semantically destructive controls must be confirmed by the user. */
+    fun requiresConfirmation(action: Action): Boolean = when (action) {
+        is Action.Text -> true
+        is Action.Key -> action.key.equals("enter", ignoreCase = true)
+        is Action.TapText -> listOf(
+            "send", "delete", "remove", "purchase", "buy", "pay", "transfer",
+            "submit", "confirm", "post", "publish", "取消", "删除", "发送", "付款", "支付", "转账", "提交"
+        ).any { action.label.contains(it, ignoreCase = true) }
+        is Action.Sequence -> action.steps.any(::requiresConfirmation)
+        else -> false
+    }
+
+    fun containsTextInput(action: Action): Boolean = when (action) {
+        is Action.Text -> true
+        is Action.Sequence -> action.steps.any(::containsTextInput)
+        else -> false
+    }
+
     private fun need(obj: JSONObject, key: String): Int {
         if (!obj.has(key)) throw IOException("missing field '$key'")
         val value = obj.optInt(key, Int.MIN_VALUE)

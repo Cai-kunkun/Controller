@@ -39,4 +39,9 @@ object Shell {
         "adb" -> AdbBackend.execBytes(command, timeoutMs)
         else -> RootShell.execBytes(command, timeoutMs)
     }
+
+    fun cancelActive() = when (mode) {
+        "adb" -> AdbBackend.cancelActive()
+        else -> RootShell.cancelActive()
+    }
 }
