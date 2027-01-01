@@ -43,4 +43,42 @@ void main() {
     expect(trimmed.single.content, 'very-long-current-message');
     expect(trimMessagesToContext(const <ChatTurn>[], 10), isEmpty);
   });
+
+  test(
+    'keeps assistant tool calls and tool results with the active user turn',
+    () {
+      const List<ChatTurn> messages = <ChatTurn>[
+        ChatTurn(role: 'user', content: 'older question'),
+        ChatTurn(role: 'assistant', content: 'older answer'),
+        ChatTurn(role: 'user', content: 'read README'),
+        ChatTurn(
+          role: 'assistant',
+          content: '',
+          toolCalls: <LlmToolCall>[
+            LlmToolCall(
+              id: 'call_1',
+              name: 'read_file',
+              arguments: '{"path":"README.md"}',
+            ),
+          ],
+        ),
+        ChatTurn(
+          role: 'tool',
+          content: 'result',
+          toolCallId: 'call_1',
+          name: 'read_file',
+        ),
+      ];
+
+      final List<ChatTurn> trimmed = trimMessagesToContext(messages, 10);
+      expect(trimmed.map((ChatTurn t) => t.role).toList(), <String>[
+        'user',
+        'assistant',
+        'tool',
+      ]);
+      expect(trimmed.first.content, 'read README');
+      expect(trimmed[1].toolCalls.single.id, 'call_1');
+      expect(trimmed[2].toolCallId, 'call_1');
+    },
+  );
 }

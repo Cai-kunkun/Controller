@@ -118,8 +118,8 @@ void main() {
       expect(find.byKey(filesEditorFieldKey), findsOneWidget);
       expect(find.text('尚未保存到本地'), findsOneWidget);
 
-    await tester.tap(find.byKey(filesAttachToChatKey));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(filesAttachToChatKey));
+      await tester.pumpAndSettle();
       expect(find.text('文件内容为空，无法添加到对话'), findsOneWidget);
 
       await tester.enterText(

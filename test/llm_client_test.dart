@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:llm_chat_flutter/src/models/chat_models.dart';
 import 'package:llm_chat_flutter/src/models/settings.dart';
 import 'package:llm_chat_flutter/src/services/llm_client.dart';
+import 'package:llm_chat_flutter/src/services/workspace_tools.dart';
 
 typedef Handler = Future<void> Function(HttpRequest request, String body);
 
@@ -327,5 +328,110 @@ void main() {
         ),
       ),
     );
+  });
+
+  test(
+    'sends tools and streams fragmented tool_calls with arguments',
+    () async {
+      handler = (HttpRequest request, String body) async {
+        await writeSse(request, <String>[
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\":"}}]}}]}\n\n',
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"README.md\\"}"}}]}}]}\n\n',
+          'data: [DONE]\n\n',
+        ]);
+      };
+      final HttpLlmClient client = HttpLlmClient();
+      addTearDown(client.close);
+      final List<LlmEvent> events = await client
+          .streamChat(
+            settings: settingsFor('http://127.0.0.1:${server.port}/v1'),
+            messages: const <ChatTurn>[
+              ChatTurn(role: 'user', content: '读取 README'),
+              ChatTurn(
+                role: 'assistant',
+                content: '',
+                toolCalls: <LlmToolCall>[
+                  LlmToolCall(
+                    id: 'call_0',
+                    name: 'list_directory',
+                    arguments: '{}',
+                  ),
+                ],
+              ),
+              ChatTurn(
+                role: 'tool',
+                content: 'README.md',
+                toolCallId: 'call_0',
+                name: 'list_directory',
+              ),
+            ],
+            tools: workspaceToolDefinitions,
+            systemPrompt: 'system guidance',
+          )
+          .toList();
+
+      final List<LlmEvent> toolEvents = events
+          .where((LlmEvent e) => e.kind == LlmEventKind.toolCalls)
+          .toList();
+      expect(toolEvents, hasLength(1));
+      final LlmToolCall call = toolEvents.single.toolCalls.single;
+      expect(call.id, 'call_1');
+      expect(call.name, 'read_file');
+      expect(call.arguments, '{"path":"README.md"}');
+      expect(events.last.kind, LlmEventKind.done);
+
+      final Map<String, dynamic> body =
+          jsonDecode(recorded.single['body'] as String) as Map<String, dynamic>;
+      expect(body['tool_choice'], 'auto');
+      final List<dynamic> tools = body['tools'] as List<dynamic>;
+      expect(tools, hasLength(5));
+      expect(
+        (tools.first as Map<String, dynamic>)['function']['name'],
+        'list_directory',
+      );
+      final List<dynamic> messages = body['messages'] as List<dynamic>;
+      expect((messages[0] as Map<String, dynamic>)['role'], 'system');
+      expect(
+        (messages[0] as Map<String, dynamic>)['content'],
+        'system guidance',
+      );
+      final Map<String, dynamic> assistant =
+          messages[2] as Map<String, dynamic>;
+      expect(assistant['role'], 'assistant');
+      expect(assistant['tool_calls'], hasLength(1));
+      expect(assistant['tool_calls'][0]['function']['name'], 'list_directory');
+      final Map<String, dynamic> toolMessage =
+          messages[3] as Map<String, dynamic>;
+      expect(toolMessage['role'], 'tool');
+      expect(toolMessage['tool_call_id'], 'call_0');
+      expect(toolMessage['content'], 'README.md');
+    },
+  );
+
+  test('parses tool_calls from a non-streaming fallback response', () async {
+    handler = (HttpRequest request, String body) async {
+      request.response.statusCode = 200;
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        '{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_x","type":"function","function":{"name":"list_directory","arguments":"{}"}}]}}]}',
+      );
+      await request.response.close();
+    };
+    final HttpLlmClient client = HttpLlmClient();
+    addTearDown(client.close);
+    final List<LlmEvent> events = await client
+        .streamChat(
+          settings: settingsFor('http://127.0.0.1:${server.port}/v1'),
+          messages: const <ChatTurn>[ChatTurn(role: 'user', content: '列出目录')],
+          tools: workspaceToolDefinitions,
+        )
+        .toList();
+    expect(events.map((LlmEvent e) => e.kind).toList(), <LlmEventKind>[
+      LlmEventKind.toolCalls,
+      LlmEventKind.done,
+    ]);
+    expect(events.first.toolCalls.single.id, 'call_x');
+    expect(events.first.toolCalls.single.name, 'list_directory');
+    expect(events.first.toolCalls.single.arguments, '{}');
   });
 }

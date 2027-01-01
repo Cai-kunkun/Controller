@@ -1,13 +1,31 @@
 import 'dart:convert';
 
+import '../models/chat_models.dart';
+
 /// SSE 解析出的语义事件。
-enum SseEventKind { content, reasoning, done, error }
+enum SseEventKind { content, reasoning, toolCall, done, error }
 
 class SseEvent {
-  const SseEvent(this.kind, [this.text = '']);
+  const SseEvent(this.kind, [this.text = ''])
+    : toolCallIndex = null,
+      toolCallId = null,
+      toolCallName = null,
+      toolArgumentsDelta = '';
+
+  const SseEvent.toolCall({
+    required this.toolCallIndex,
+    required this.toolArgumentsDelta,
+    this.toolCallId,
+    this.toolCallName,
+  }) : kind = SseEventKind.toolCall,
+       text = '';
 
   final SseEventKind kind;
   final String text;
+  final int? toolCallIndex;
+  final String? toolCallId;
+  final String? toolCallName;
+  final String toolArgumentsDelta;
 }
 
 /// OpenAI 兼容的 SSE 流解析器，与网络层解耦，便于单元测试。
@@ -121,6 +139,36 @@ class SseParser {
       _sawText = true;
       onEvent(SseEvent(SseEventKind.content, content));
     }
+    final Object? toolCalls = src['tool_calls'];
+    if (toolCalls is List) {
+      for (int i = 0; i < toolCalls.length; i++) {
+        final Object? item = toolCalls[i];
+        if (item is! Map) continue;
+        final int index = (item['index'] as num?)?.toInt() ?? i;
+        final String? id = item['id'] as String?;
+        final Object? fn = item['function'];
+        String? name;
+        String argsDelta = '';
+        if (fn is Map) {
+          if (fn['name'] is String) name = fn['name'] as String;
+          if (fn['arguments'] is String) {
+            argsDelta = fn['arguments'] as String;
+          }
+        }
+        if ((id != null && id.isNotEmpty) ||
+            (name != null && name.isNotEmpty) ||
+            argsDelta.isNotEmpty) {
+          onEvent(
+            SseEvent.toolCall(
+              toolCallIndex: index,
+              toolCallId: id,
+              toolCallName: name,
+              toolArgumentsDelta: argsDelta,
+            ),
+          );
+        }
+      }
+    }
   }
 }
 
@@ -130,12 +178,14 @@ class NonStreamReply {
     this.content = '',
     this.reasoning = '',
     this.error = '',
+    this.toolCalls = const <LlmToolCall>[],
     this.recognized = false,
   });
 
   final String content;
   final String reasoning;
   final String error;
+  final List<LlmToolCall> toolCalls;
   final bool recognized;
 }
 
@@ -159,6 +209,7 @@ NonStreamReply parseNonStreamReply(String body) {
 
   String content = '';
   String reasoning = '';
+  final List<LlmToolCall> toolCalls = <LlmToolCall>[];
   final Object? choices = decoded['choices'];
   if (choices is List && choices.isNotEmpty && choices.first is Map) {
     final Object? message = (choices.first as Map)['message'];
@@ -166,12 +217,37 @@ NonStreamReply parseNonStreamReply(String body) {
       if (message['content'] is String) content = message['content'] as String;
       final Object? r = message['reasoning_content'] ?? message['reasoning'];
       if (r is String) reasoning = r;
+      final Object? calls = message['tool_calls'];
+      if (calls is List) {
+        for (int i = 0; i < calls.length; i++) {
+          final Object? item = calls[i];
+          if (item is! Map) continue;
+          final Object? fn = item['function'];
+          if (fn is! Map) continue;
+          final String name = (fn['name'] as String?) ?? '';
+          String arguments = '';
+          if (fn['arguments'] is String) {
+            arguments = fn['arguments'] as String;
+          } else if (fn['arguments'] != null) {
+            arguments = jsonEncode(fn['arguments']);
+          }
+          if (name.isEmpty) continue;
+          toolCalls.add(
+            LlmToolCall(
+              id: (item['id'] as String?) ?? 'call_$i',
+              name: name,
+              arguments: arguments,
+            ),
+          );
+        }
+      }
     }
   }
   return NonStreamReply(
     content: content,
     reasoning: reasoning,
     error: error,
+    toolCalls: List<LlmToolCall>.unmodifiable(toolCalls),
     recognized: true,
   );
 }

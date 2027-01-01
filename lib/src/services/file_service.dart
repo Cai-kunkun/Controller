@@ -54,6 +54,9 @@ abstract class FileService {
   /// 打开系统文件选择器并读取所选文本文件。
   Future<OpenTextFilesResult> pickTextFiles();
 
+  /// 打开系统目录选择器并返回所选文件夹路径；用户取消时返回 `null`。
+  Future<String?> pickDirectory();
+
   /// 保存文本内容；`existingPath` 为空或 `saveAs` 为真时弹出保存位置对话框。
   ///
   /// 用户取消对话框时返回 `null`。
@@ -98,6 +101,17 @@ String decodeTextBytes(Uint8List bytes, String name) {
 /// 基于官方 `file_selector` 的跨平台文件服务。
 class DeviceFileService implements FileService {
   const DeviceFileService();
+
+  @override
+  Future<String?> pickDirectory() async {
+    try {
+      final String? path = await getDirectoryPath();
+      if (path == null || path.trim().isEmpty) return null;
+      return path.trim();
+    } catch (e) {
+      throw FileOperationException('无法打开文件夹选择器：$e');
+    }
+  }
 
   @override
   Future<OpenTextFilesResult> pickTextFiles() async {

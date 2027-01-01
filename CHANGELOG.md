@@ -1,5 +1,13 @@
 # Changelog
 
+## 未发布
+
+- 新增按工作区分类的聊天侧栏 / 抽屉：支持新建聊天、切换聊天、重命名 / 删除聊天，以及添加、重命名、删除工作区。
+- 工作区可绑定本地文件夹；聊天会话、消息与工具调用记录持久化到本地偏好存储，重启后恢复。
+- 新增 OpenAI function calling 文件工具：`list_directory`、`read_file`、`write_file`、`edit_file`、`search_files`，支持多轮工具调用、结果回传、正文下方工具卡片与工作区路径越界防护。
+- 工作区绑定文件夹后，文件按钮会列出工作区文件并直接打开编辑器；保留原有手动打开 / 新建 / 另存为与添加到对话流程。
+- SSE 与非流式响应解析支持 `tool_calls`；上下文裁剪会把 assistant tool_calls 与对应 tool 结果成组保留。
+
 ## 2.0.0-rc1
 
 - 主分支切换为 Flutter 版 Controller，支持 Android、iOS、Windows、macOS、Linux 与 Web。

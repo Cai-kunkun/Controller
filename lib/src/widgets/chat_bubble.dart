@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/chat_models.dart';
+import '../services/workspace_tools.dart';
 import '../theme.dart';
 import 'markdown_view.dart';
 
@@ -178,7 +179,8 @@ class _AssistantBubble extends StatelessWidget {
     final TextTheme texts = theme.textTheme;
     final bool hasReason = message.reasoning.isNotEmpty;
     final bool hasContent = message.content.isNotEmpty;
-    final bool showPlaceholder = message.streaming && !hasContent;
+    final bool hasTools = message.toolCalls.isNotEmpty;
+    final bool showPlaceholder = message.streaming && !hasContent && !hasTools;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -296,7 +298,8 @@ class _AssistantBubble extends StatelessWidget {
                               ),
                             ),
                           ),
-                        if (hasReason && (hasContent || showPlaceholder))
+                        if (hasReason &&
+                            (hasContent || hasTools || showPlaceholder))
                           const SizedBox(height: AppSpacing.md),
                         if (hasContent)
                           MarkdownView(data: message.content)
@@ -308,6 +311,18 @@ class _AssistantBubble extends StatelessWidget {
                               height: 1.5,
                             ),
                           ),
+                        if (hasContent && hasTools)
+                          const SizedBox(height: AppSpacing.md),
+                        if (hasTools)
+                          for (int i = 0; i < message.toolCalls.length; i++)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                top: i == 0 ? 0 : AppSpacing.sm,
+                              ),
+                              child: _ToolCallCard(
+                                record: message.toolCalls[i],
+                              ),
+                            ),
                       ],
                     ),
                   ),
@@ -317,6 +332,134 @@ class _AssistantBubble extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ToolCallCard extends StatelessWidget {
+  const _ToolCallCard({required this.record});
+
+  final ChatToolCallRecord record;
+
+  IconData _iconFor(String name) {
+    switch (name) {
+      case 'list_directory':
+        return Icons.folder_open_rounded;
+      case 'read_file':
+        return Icons.description_outlined;
+      case 'write_file':
+        return Icons.note_add_outlined;
+      case 'edit_file':
+        return Icons.edit_outlined;
+      case 'search_files':
+        return Icons.search_rounded;
+      default:
+        return Icons.build_outlined;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final TextTheme texts = theme.textTheme;
+    final String target = toolTargetSummary(record.name, record.arguments);
+    final Color statusColor = record.isError ? scheme.error : scheme.primary;
+    return Material(
+      color: scheme.surfaceContainerHighest,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.mediumAll),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  _iconFor(record.name),
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        toolDisplayName(record.name),
+                        style: (texts.labelLargeEmphasized ?? texts.labelLarge)
+                            ?.copyWith(color: scheme.onSurface),
+                      ),
+                      if (target.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Text(
+                            target,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: texts.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (record.running)
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: scheme.primary,
+                    ),
+                  )
+                else
+                  Icon(
+                    record.isError
+                        ? Icons.error_outline_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 18,
+                    color: statusColor,
+                  ),
+              ],
+            ),
+            if (record.output.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surface.withValues(alpha: 0.55),
+                  borderRadius: AppRadii.smallAll,
+                ),
+                child: Text(
+                  record.output,
+                  maxLines: record.isError ? 6 : 8,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: appCodeFontFamily,
+                    fontFamilyFallback: appCodeFontFallback,
+                    fontSize: 12,
+                    height: 1.45,
+                    color: record.isError
+                        ? scheme.error
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

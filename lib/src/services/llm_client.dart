@@ -20,13 +20,18 @@ class LlmException implements Exception {
 }
 
 /// 流式聊天的事件。
-enum LlmEventKind { content, reasoning, error, done }
+enum LlmEventKind { content, reasoning, toolCalls, error, done }
 
 class LlmEvent {
-  const LlmEvent(this.kind, [this.text = '']);
+  const LlmEvent(
+    this.kind, [
+    this.text = '',
+    this.toolCalls = const <LlmToolCall>[],
+  ]);
 
   final LlmEventKind kind;
   final String text;
+  final List<LlmToolCall> toolCalls;
 }
 
 /// 聊天补全客户端的抽象，便于在测试中注入假实现。
@@ -34,6 +39,8 @@ abstract class LlmClient {
   Stream<LlmEvent> streamChat({
     required Settings settings,
     required List<ChatTurn> messages,
+    List<LlmToolDefinition> tools = const <LlmToolDefinition>[],
+    String? systemPrompt,
   });
 
   void close() {}
@@ -61,6 +68,8 @@ class HttpLlmClient implements LlmClient {
   Stream<LlmEvent> streamChat({
     required Settings settings,
     required List<ChatTurn> messages,
+    List<LlmToolDefinition> tools = const <LlmToolDefinition>[],
+    String? systemPrompt,
   }) async* {
     final String endpoint = buildEndpoint(settings.baseUrl);
     final Uri? uri = Uri.tryParse(endpoint);
@@ -77,14 +86,22 @@ class HttpLlmClient implements LlmClient {
       messages,
       contextTokens,
     );
+    final List<Map<String, dynamic>> encodedMessages = <Map<String, dynamic>>[
+      if (systemPrompt != null && systemPrompt.trim().isNotEmpty)
+        <String, dynamic>{'role': 'system', 'content': systemPrompt.trim()},
+      for (final ChatTurn turn in context) _encodeTurn(turn),
+    ];
     final String body = jsonEncode({
       'model': settings.model.trim(),
       'stream': true,
       if (settings.reasoningEffort.apiValue != null)
         'reasoning_effort': settings.reasoningEffort.apiValue,
-      'messages': [
-        for (final m in context) {'role': m.role, 'content': m.content},
-      ],
+      if (tools.isNotEmpty)
+        'tools': [
+          for (final LlmToolDefinition tool in tools) tool.toOpenAiJson(),
+        ],
+      if (tools.isNotEmpty) 'tool_choice': 'auto',
+      'messages': encodedMessages,
     });
     final http.Request request = http.Request('POST', uri)
       ..headers['Content-Type'] = 'application/json'
@@ -121,7 +138,38 @@ class HttpLlmClient implements LlmClient {
 
     final SseParser parser = SseParser();
     final StringBuffer rawBuffer = StringBuffer();
+    final Map<int, _ToolCallBuilder> toolBuilders = <int, _ToolCallBuilder>{};
     bool sawError = false;
+
+    void collectToolCall(SseEvent ev) {
+      final int index = ev.toolCallIndex ?? toolBuilders.length;
+      final _ToolCallBuilder builder = toolBuilders.putIfAbsent(
+        index,
+        _ToolCallBuilder.new,
+      );
+      final String? id = ev.toolCallId;
+      if (id != null && id.isNotEmpty) builder.id = id;
+      final String? name = ev.toolCallName;
+      if (name != null && name.isNotEmpty) builder.name = name;
+      builder.arguments.write(ev.toolArgumentsDelta);
+    }
+
+    List<LlmToolCall> buildToolCalls() {
+      final List<int> indexes = toolBuilders.keys.toList()..sort();
+      final List<LlmToolCall> calls = <LlmToolCall>[];
+      for (final int index in indexes) {
+        final _ToolCallBuilder builder = toolBuilders[index]!;
+        if (builder.name.isEmpty) continue;
+        calls.add(
+          LlmToolCall(
+            id: builder.id.isEmpty ? 'call_$index' : builder.id,
+            name: builder.name,
+            arguments: builder.arguments.toString(),
+          ),
+        );
+      }
+      return calls;
+    }
 
     try {
       await for (final String chunk in response.stream.transform(
@@ -136,6 +184,8 @@ class HttpLlmClient implements LlmClient {
               yield LlmEvent(LlmEventKind.content, ev.text);
             case SseEventKind.reasoning:
               yield LlmEvent(LlmEventKind.reasoning, ev.text);
+            case SseEventKind.toolCall:
+              collectToolCall(ev);
             case SseEventKind.error:
               sawError = true;
               yield LlmEvent(LlmEventKind.error, ev.text);
@@ -160,6 +210,8 @@ class HttpLlmClient implements LlmClient {
             yield LlmEvent(LlmEventKind.content, ev.text);
           case SseEventKind.reasoning:
             yield LlmEvent(LlmEventKind.reasoning, ev.text);
+          case SseEventKind.toolCall:
+            collectToolCall(ev);
           case SseEventKind.error:
             sawError = true;
             yield LlmEvent(LlmEventKind.error, ev.text);
@@ -169,6 +221,8 @@ class HttpLlmClient implements LlmClient {
       }
     }
     if (sawError) return;
+
+    final List<LlmToolCall> sseToolCalls = buildToolCalls();
 
     // 非流式回退：有些服务端忽略 stream=true，直接返回完整 JSON。
     if (!parser.sawText && rawBuffer.isNotEmpty) {
@@ -185,12 +239,40 @@ class HttpLlmClient implements LlmClient {
       if (reply.content.isNotEmpty) {
         yield LlmEvent(LlmEventKind.content, reply.content);
       }
-      if (reply.content.isEmpty && reply.reasoning.isEmpty && !parser.sawData) {
+      if (reply.toolCalls.isNotEmpty) {
+        yield LlmEvent(LlmEventKind.toolCalls, '', reply.toolCalls);
+      }
+      if (reply.content.isEmpty &&
+          reply.reasoning.isEmpty &&
+          reply.toolCalls.isEmpty &&
+          !parser.sawData) {
         throw const LlmException('服务端响应缺少内容');
       }
     }
 
+    if (sseToolCalls.isNotEmpty) {
+      yield LlmEvent(LlmEventKind.toolCalls, '', sseToolCalls);
+    }
+
     yield const LlmEvent(LlmEventKind.done);
+  }
+
+  static Map<String, dynamic> _encodeTurn(ChatTurn turn) {
+    final Map<String, dynamic> map = <String, dynamic>{
+      'role': turn.role,
+      'content': turn.content,
+    };
+    if (turn.role == 'assistant' && turn.toolCalls.isNotEmpty) {
+      map['tool_calls'] = <Map<String, dynamic>>[
+        for (final LlmToolCall call in turn.toolCalls) call.toOpenAiJson(),
+      ];
+    } else if (turn.role == 'tool') {
+      final String? id = turn.toolCallId;
+      if (id != null && id.isNotEmpty) map['tool_call_id'] = id;
+      final String? name = turn.name;
+      if (name != null && name.isNotEmpty) map['name'] = name;
+    }
+    return map;
   }
 
   @override
@@ -201,4 +283,10 @@ class HttpLlmClient implements LlmClient {
   static String _ellipsis(String s, int max) {
     return s.length <= max ? s : '${s.substring(0, max)}…';
   }
+}
+
+class _ToolCallBuilder {
+  String id = '';
+  String name = '';
+  final StringBuffer arguments = StringBuffer();
 }

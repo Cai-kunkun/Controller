@@ -36,9 +36,12 @@ class _WorkspaceDocument {
 
 /// 独立文件页：打开本地文本文件、在线编辑、保存、另存为并添加到对话。
 class FilesScreen extends StatefulWidget {
-  const FilesScreen({super.key, this.fileService});
+  const FilesScreen({super.key, this.fileService, this.initialDocument});
 
   final FileService? fileService;
+
+  /// 从工作区或其他入口直接打开的文件，打开后仍可编辑、保存或添加到对话。
+  final TextFileData? initialDocument;
 
   @override
   State<FilesScreen> createState() => _FilesScreenState();
@@ -51,6 +54,22 @@ class _FilesScreenState extends State<FilesScreen> {
   int _nextId = 1;
   int? _selectedId;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final TextFileData? initial = widget.initialDocument;
+    if (initial != null) {
+      final _WorkspaceDocument doc = _WorkspaceDocument(
+        id: _nextId++,
+        name: initial.name,
+        path: initial.path,
+        content: initial.content,
+      );
+      _documents.add(doc);
+      _selectedId = doc.id;
+    }
+  }
 
   _WorkspaceDocument? get _current {
     if (_documents.isEmpty) return null;
