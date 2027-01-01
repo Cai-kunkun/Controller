@@ -258,6 +258,11 @@ void main() {
       expect(find.text('OpenAI 兼容接口 · 流式对话'), findsNothing);
       expect(find.text('● 就绪'), findsNothing);
       expect(find.text('就绪'), findsNothing);
+      final PopupMenuButton<ReasoningEffort> selector = tester
+          .widget<PopupMenuButton<ReasoningEffort>>(
+            find.byKey(reasoningSelectorKey),
+          );
+      expect(selector.borderRadius, AppRadii.fullAll);
 
       await tester.tap(find.byKey(reasoningSelectorKey));
       await tester.pumpAndSettle();

@@ -220,6 +220,7 @@ class _ReasoningSelector extends StatelessWidget {
       position: PopupMenuPosition.over,
       color: scheme.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(borderRadius: AppRadii.mediumAll),
+      borderRadius: AppRadii.fullAll,
       onSelected: onChanged,
       itemBuilder: (BuildContext context) {
         return [
