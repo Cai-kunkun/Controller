@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F1DEFF"/>
+      <stop offset="0.48" stop-color="#F6D9FA"/>
+      <stop offset="1" stop-color="#FFD9EC"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.15" cy="0.1" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mintKnob" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8CFFDD"/>
+      <stop offset="1" stop-color="#21C79A"/>
+    </linearGradient>
+    <linearGradient id="pinkKnob" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB0DF"/>
+      <stop offset="1" stop-color="#EE5FB5"/>
+    </linearGradient>
+    <linearGradient id="violetTrack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7A5BE8"/>
+      <stop offset="1" stop-color="#5B3BC8"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%">
+      <feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#321E56" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect x="24" y="24" width="976" height="976" rx="230" fill="url(#bg)"/>
+  <rect x="24" y="24" width="976" height="976" rx="230" fill="url(#glow)"/>
+  <rect x="27" y="27" width="970" height="970" rx="227" fill="none" stroke="#512D7A" stroke-opacity="0.08" stroke-width="4"/>
+  <g transform="rotate(-8 512 512)">
+    <g filter="url(#shadow)">
+      <rect x="158" y="292" width="708" height="170" rx="85" fill="#241E30"/>
+      <circle cx="774" cy="377" r="100" fill="url(#mintKnob)"/>
+      <circle cx="746" cy="345" r="30" fill="#FFFFFF" opacity="0.34"/>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="158" y="562" width="708" height="170" rx="85" fill="url(#violetTrack)"/>
+      <circle cx="250" cy="647" r="100" fill="url(#pinkKnob)"/>
+      <circle cx="222" cy="615" r="30" fill="#FFFFFF" opacity="0.34"/>
+    </g>
+  </g>
+  <g fill="#241E30">
+    <path d="M 812 144 C 820 168 834 182 858 190 C 834 198 820 212 812 236 C 804 212 790 198 766 190 C 790 182 804 168 812 144 Z" opacity="0.92"/>
+    <circle cx="196" cy="822" r="22" fill="#7A5BE8"/>
+    <circle cx="850" cy="820" r="15" fill="#FF7CC7"/>
+  </g>
+</svg>

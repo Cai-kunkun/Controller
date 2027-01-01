@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#052D28"/>
+      <stop offset="0.55" stop-color="#0A6A57"/>
+      <stop offset="1" stop-color="#24C99D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.2" cy="0.1" r="0.85">
+      <stop offset="0" stop-color="#B9FFEC" stop-opacity="0.36"/>
+      <stop offset="1" stop-color="#B9FFEC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="warm" cx="0.88" cy="0.9" r="0.6">
+      <stop offset="0" stop-color="#FF8FD5" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FF8FD5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFCF7"/>
+      <stop offset="1" stop-color="#E1FFF6"/>
+    </linearGradient>
+    <linearGradient id="cursor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFC2EC"/>
+      <stop offset="1" stop-color="#F15AB8"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#001A15" flood-opacity="0.36"/>
+    </filter>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#glow)"/>
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#warm)"/>
+  <g filter="url(#shadow)">
+    <path d="M 582 694 A 222 222 0 1 1 582 330" fill="none" stroke="url(#ring)" stroke-width="114" stroke-linecap="round"/>
+  </g>
+  <g filter="url(#shadow)">
+    <path d="M 858 350 L 798 662 Q 794 684 773 671 L 722 633 L 682 704 Q 668 725 646 708 L 628 694 Q 612 680 625 657 L 666 589 L 608 580 Q 582 575 598 553 Z"
+          fill="url(#cursor)" stroke="#FFB7E6" stroke-width="24" stroke-linejoin="round"/>
+  </g>
+  <circle cx="252" cy="272" r="22" fill="#FF9EDD"/>
+  <circle cx="806" cy="782" r="15" fill="#D6FFF3" opacity="0.85"/>
+</svg>

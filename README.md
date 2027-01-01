@@ -2,6 +2,8 @@
 
 Controller 是一个基于 Flutter 的 OpenAI 兼容流式聊天客户端：一套 Dart 代码覆盖 Android、iOS、Windows、macOS、Linux 与 Web。界面采用 Material You（Material Design 3）设计，支持系统动态取色、浅色与深色主题以及 Google Sans Flex 字体；提供独立设置页面、显式保存配置、模型思考等级、自定义上下文长度、可操作本地文件的全功能 Markdown 聊天体验。
 
+<img src="docs/icon_concepts/01-mint-command-c.png" width="148" alt="Controller 应用图标：薄荷指令 C">
+
 | 桌面端浅色 | 桌面端深色 |
 | --- | --- |
 | ![桌面端浅色截图](docs/screenshot_desktop.png) | ![桌面端深色截图](docs/screenshot_desktop_dark.png) |
@@ -73,6 +75,11 @@ lib/
 assets/fonts/
   GoogleSansFlex-Variable.ttf       Google Sans Flex 可变字体
   GoogleSansFlex-OFL.txt            字体授权文件（SIL OFL 1.1）
+assets/branding/
+  app_icon.svg                      薄荷指令 C 矢量源文件
+  app_icon_fullbleed.svg            全出血矢量源文件
+  app_icon_1024.png                 1024px 透明圆角母版
+  app_icon_fullbleed_1024.png       1024px 不透明全出血母版
 build.bat                         Windows 交互式编译脚本
 build.sh                          macOS / Linux 交互式编译脚本
 test/
@@ -88,6 +95,7 @@ test/
   theme_test.dart                  色板、字体、Expressive 按钮与深色主题测试
   widget_test.dart                 宽窄屏组件交互测试
 docs/
+  icon_concepts/                    5 款图标概念稿、总览与导出预览
   screenshot_desktop.png           桌面端浅色截图
   screenshot_desktop_dark.png      桌面端深色截图
   screenshot_desktop_settings.png  桌面端设置页面截图
@@ -194,6 +202,17 @@ bash build.sh
 - 界面字体为 [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex)，字体文件取自 [google/fonts](https://github.com/google/fonts/tree/main/ofl/googlesansflex)，采用 SIL Open Font License 1.1，授权文本随仓库保存在 `assets/fonts/GoogleSansFlex-OFL.txt`。
 - Google Sans Flex 负责 Latin 字母与数字，中文回退到平台无衬线字体；Material You 配色、字阶、形状与间距遵循 Material Design 3，并启用 `material_ui` 1.14 的 Expressive 按钮、2025 强调字阶与 Morphing `LoadingIndicator`。
 
+## 应用图标
+
+应用图标采用 01「薄荷指令 C」：深青渐变、奶油色 C 环与粉色光标。矢量源文件与母版位图位于 `assets/branding/`，概念过程稿与总览位于 `docs/icon_concepts/`。
+
+- Windows：`windows/runner/resources/app_icon.ico` 包含 16 / 24 / 32 / 48 / 64 / 128 / 256 七个尺寸，并写入 `controller.exe` 资源。
+- Android：`android/app/src/main/res/mipmap-*/ic_launcher.png` 已替换为 mdpi 到 xxxhdpi 五档 launcher 图标。
+- iOS：`ios/Runner/Assets.xcassets/AppIcon.appiconset/` 全部 15 个尺寸已替换为不透明全出血图标，尺寸与 `Contents.json` 一致。
+- macOS：`macos/Runner/Assets.xcassets/AppIcon.appiconset/` 的 16–1024 全部尺寸已替换，保留透明圆角。
+- Web：`web/favicon.png`、`web/icons/Icon-192.png`、`Icon-512.png` 使用透明圆角版，`Icon-maskable-192.png`、`Icon-maskable-512.png` 使用不透明全出血版，manifest 与 `theme-color` 已同步为 `#0A6A57`。
+- Linux：`linux/runner/resources/app_icon.png` 会随 bundle 安装到 `data/app_icon.png`，runner 启动时通过 GTK 设置窗口图标。
+
 ## 配置存储与安全说明
 
 - Base URL、模型、思考等级与上下文长度：`shared_preferences`，各平台标准偏好存储；上下文长度以整数保存，并兼容迁移早期版本保存的枚举名称。
@@ -243,4 +262,4 @@ flutter test
 - 上下文长度由客户端按近似 token 估算裁剪历史，不改变模型自身的最大上下文；`reasoning_effort` 仅对支持该字段的模型与服务端生效。
 - Markdown 原始 HTML 以纯文本显示、不执行脚本；数学公式与滚动到脚注锚点未实现；远程图片需要设备可访问对应地址。
 - 文件页只处理 UTF-8 文本与代码文件，单文件不超过 1 MB；附件以文本方式注入 user 消息，不是 OpenAI 多模态文件接口；Web 端保存会触发浏览器下载副本，无法原位覆盖已打开文件。
-- 使用 Flutter 默认应用图标，未另做品牌图标。
+- Android 当前使用各密度 legacy launcher PNG，未额外拆分自适应图标前景 / 背景图层。

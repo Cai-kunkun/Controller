@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Controller · App Icon Concepts</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1900px;
+    height: 1060px;
+    overflow: hidden;
+    padding: 52px 60px 42px;
+    background:
+      radial-gradient(900px 520px at 4% 0%, rgba(176, 246, 224, 0.55), transparent 65%),
+      radial-gradient(900px 600px at 100% 12%, rgba(247, 198, 240, 0.58), transparent 66%),
+      radial-gradient(800px 580px at 50% 110%, rgba(206, 190, 255, 0.42), transparent 70%),
+      #FBF7FD;
+    color: #1D1B20;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 34px;
+  }
+  .eyebrow {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2.4px;
+    color: #0D8B70;
+    margin-bottom: 8px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 58px;
+    line-height: 1.05;
+    letter-spacing: -1.5px;
+    font-weight: 800;
+    color: #1B1722;
+  }
+  h1 span { color: #6750A4; }
+  .subtitle {
+    margin-top: 10px;
+    font-size: 20px;
+    color: #635D6C;
+  }
+  .header-note {
+    text-align: right;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #675F70;
+    padding-bottom: 6px;
+  }
+  .header-note b { color: #1D1B20; font-weight: 700; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 24px;
+  }
+  .card {
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(103, 80, 164, 0.12);
+    border-radius: 34px;
+    padding: 24px 22px 22px;
+    box-shadow: 0 20px 46px rgba(52, 32, 86, 0.09);
+    display: flex;
+    flex-direction: column;
+    min-height: 704px;
+  }
+  .icon-wrap {
+    position: relative;
+    align-self: center;
+    width: 232px;
+    height: 232px;
+    margin: 2px 0 20px;
+  }
+  .icon-wrap img {
+    display: block;
+    width: 232px;
+    height: 232px;
+    border-radius: 56px;
+    box-shadow: 0 18px 32px rgba(26, 20, 44, 0.22);
+  }
+  .num {
+    position: absolute;
+    top: -10px;
+    left: -12px;
+    z-index: 2;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #1D1B20;
+    color: #FFF9F2;
+    font-size: 18px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 14px rgba(20, 14, 32, 0.28);
+    border: 3px solid #FBF7FD;
+  }
+  .title-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .card h2 {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: #1B1722;
+  }
+  .en {
+    font-size: 12.5px;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: #0D8B70;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .desc {
+    margin: 12px 0 18px;
+    font-size: 15.5px;
+    line-height: 1.65;
+    color: #595361;
+    min-height: 78px;
+  }
+  .sizes {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .size {
+    border-radius: 20px;
+    padding: 11px 10px 8px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+  }
+  .size.light { background: #F4EEF9; }
+  .size.dark { background: #1D1925; }
+  .size img { display: block; border-radius: 11px; }
+  .size img.s48 { width: 48px; height: 48px; }
+  .size img.s32 { width: 32px; height: 32px; border-radius: 8px; }
+  .size-label {
+    margin-top: 7px;
+    font-size: 11px;
+    letter-spacing: .5px;
+    color: #7B7483;
+    text-align: center;
+  }
+  .size.light + .size-label { color: #7B7483; }
+  footer {
+    margin-top: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    color: #665F70;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,.75);
+    border: 1px solid rgba(103,80,164,.14);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-weight: 600;
+    color: #4F3D84;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="eyebrow">CONTROLLER · APP ICON CONCEPTS</div>
+      <h1>Controller <span>图标概念稿</span></h1>
+      <div class="subtitle">5 个 Material You 方向，请主人过目并选择喜欢的一款</div>
+    </div>
+    <div class="header-note">
+      <b>交付预览阶段</b><br>
+      暂不写入应用图标 · 大尺寸 1024px / 小尺寸 48px · 32px
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="icon-wrap"><span class="num">01</span><img src="01-mint-command-c.svg" alt="薄荷指令 C"></div>
+      <div class="title-line"><h2>薄荷指令 C</h2></div>
+      <div class="en">Mint Command C</div>
+      <p class="desc">深青渐变、奶油色 C 环与粉色光标，直觉传达 Controller 的首字母与操控感。</p>
+      <div class="sizes">
+        <div class="size light"><img class="s48" src="01-mint-command-c.svg" alt=""><img class="s32" src="01-mint-command-c.svg" alt=""></div>
+        <div class="size dark"><img class="s48" src="01-mint-command-c.svg" alt=""><img class="s32" src="01-mint-command-c.svg" alt=""></div>
+      </div>
+      <div class="size-label">浅色底 48 / 32　·　深色底 48 / 32</div>
+    </section>
+
+    <section class="card">
+      <div class="icon-wrap"><span class="num">02</span><img src="02-dual-toggles.svg" alt="双控开关"></div>
+      <div class="title-line"><h2>双控开关</h2></div>
+      <div class="en">Dual Toggles</div>
+      <p class="desc">淡紫背景配两条 Material You 开关，像控制中心一样清晰直接，轻松表达“可控”。</p>
+      <div class="sizes">
+        <div class="size light"><img class="s48" src="02-dual-toggles.svg" alt=""><img class="s32" src="02-dual-toggles.svg" alt=""></div>
+        <div class="size dark"><img class="s48" src="02-dual-toggles.svg" alt=""><img class="s32" src="02-dual-toggles.svg" alt=""></div>
+      </div>
+      <div class="size-label">浅色底 48 / 32　·　深色底 48 / 32</div>
+    </section>
+
+    <section class="card">
+      <div class="icon-wrap"><span class="num">03</span><img src="03-chat-spark.svg" alt="对话星火"></div>
+      <div class="title-line"><h2>对话星火</h2></div>
+      <div class="en">Chat Spark</div>
+      <p class="desc">紫色渐变与奶油聊天气泡，中央薄荷星火突出 AI 对话与灵感，亲和又醒目。</p>
+      <div class="sizes">
+        <div class="size light"><img class="s48" src="03-chat-spark.svg" alt=""><img class="s32" src="03-chat-spark.svg" alt=""></div>
+        <div class="size dark"><img class="s48" src="03-chat-spark.svg" alt=""><img class="s32" src="03-chat-spark.svg" alt=""></div>
+      </div>
+      <div class="size-label">浅色底 48 / 32　·　深色底 48 / 32</div>
+    </section>
+
+    <section class="card">
+      <div class="icon-wrap"><span class="num">04</span><img src="04-control-bloom.svg" alt="四瓣核心"></div>
+      <div class="title-line"><h2>四瓣核心</h2></div>
+      <div class="en">Control Bloom</div>
+      <p class="desc">深墨底上的四色 Material You 花瓣与中心按钮，最具表现力与品牌记忆点。</p>
+      <div class="sizes">
+        <div class="size light"><img class="s48" src="04-control-bloom.svg" alt=""><img class="s32" src="04-control-bloom.svg" alt=""></div>
+        <div class="size dark"><img class="s48" src="04-control-bloom.svg" alt=""><img class="s32" src="04-control-bloom.svg" alt=""></div>
+      </div>
+      <div class="size-label">浅色底 48 / 32　·　深色底 48 / 32</div>
+    </section>
+
+    <section class="card">
+      <div class="icon-wrap"><span class="num">05</span><img src="05-prompt-bubble.svg" alt="指令气泡"></div>
+      <div class="title-line"><h2>指令气泡</h2></div>
+      <div class="en">Prompt Bubble</div>
+      <p class="desc">薄荷底配深色终端气泡，把聊天、命令提示符与粉色光标合为一体，极客感十足。</p>
+      <div class="sizes">
+        <div class="size light"><img class="s48" src="05-prompt-bubble.svg" alt=""><img class="s32" src="05-prompt-bubble.svg" alt=""></div>
+        <div class="size dark"><img class="s48" src="05-prompt-bubble.svg" alt=""><img class="s32" src="05-prompt-bubble.svg" alt=""></div>
+      </div>
+      <div class="size-label">浅色底 48 / 32　·　深色底 48 / 32</div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="pill">请回复编号 01 – 05 选择方案</div>
+    <div>确认后再同步生成 Windows / Android / iOS / macOS / Linux / Web 全套图标并重新打包</div>
+  </footer>
+</body>
+</html>

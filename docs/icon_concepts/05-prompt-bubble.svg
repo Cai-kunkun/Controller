@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A2F8E0"/>
+      <stop offset="0.48" stop-color="#55E3BF"/>
+      <stop offset="1" stop-color="#20C89B"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.16" cy="0.1" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#211B2E"/>
+      <stop offset="1" stop-color="#17131F"/>
+    </linearGradient>
+    <linearGradient id="cursor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB1E0"/>
+      <stop offset="1" stop-color="#F05CB5"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="24" stdDeviation="24" flood-color="#043D31" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect x="24" y="24" width="976" height="976" rx="230" fill="url(#bg)"/>
+  <rect x="24" y="24" width="976" height="976" rx="230" fill="url(#glow)"/>
+  <rect x="27" y="27" width="970" height="970" rx="227" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="4"/>
+  <g filter="url(#shadow)">
+    <path d="M 300 656 L 300 806 Q 300 834 330 823 L 482 690 Z" fill="url(#bubble)"/>
+    <rect x="170" y="218" width="684" height="472" rx="150" fill="url(#bubble)"/>
+    <rect x="178" y="226" width="668" height="456" rx="142" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="4"/>
+  </g>
+  <path d="M 326 366 L 462 458 L 326 550" fill="none" stroke="#FFF9F2" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="500" y="494" width="206" height="74" rx="37" fill="url(#cursor)"/>
+  <circle cx="790" cy="308" r="18" fill="#FFF9F2" opacity="0.88"/>
+  <path d="M 818 152 C 826 176 840 190 864 198 C 840 206 826 220 818 244 C 810 220 796 206 772 198 C 796 190 810 176 818 152 Z" fill="#1D1827" opacity="0.9"/>
+</svg>
