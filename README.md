@@ -23,21 +23,21 @@ Controller 是一个基于 Flutter 的 OpenAI 兼容流式聊天客户端：一�
 - 自定义 Base URL、API Key、模型名称，兼容任意 OpenAI 兼容 `/chat/completions` 服务。
 - 文件操作：独立「文件」页面支持打开本地文本 / 代码文件、多文件切换、在线编辑、未保存标记、关闭前确认、保存、另存为、`Ctrl+S` / `Cmd+S` 快捷键，并可把当前文件内容一键添加到对话。
 - 附件与导出：输入区可通过回形针按钮添加最多 5 个文本文件附件、查看文件 chip 并移除；发送时把附件名与完整内容注入 user 消息上下文；右上角「导出对话」可把当前对话与附件导出为 Markdown 文件。
-- 模型思考等级：可选自动、低、中、高；非自动时作为 `reasoning_effort` 发送，自动时不发送该字段，保持对普通模型的兼容。
+- 模型思考等级：主页面输入区与独立设置页面均可选择自动、低、中、高；在主页面切换后立即保存，非自动时作为 `reasoning_effort` 发送，自动时不发送该字段，保持对普通模型的兼容。
 - 上下文长度：由用户自行填写正整数 token 数，默认 32768；发送前按该预算从最新消息向前保留历史并裁剪较早消息，始终保留当前用户消息，裁剪后不会以 assistant 消息开头。
 - Markdown 全功能渲染：助手回复支持标题、粗体、斜体、删除线、行内代码、带语法高亮与复制按钮的代码块、有序 / 无序 / 任务 / 嵌套列表、引用、带对齐的表格、链接、图片、分隔线、脚注、GitHub Alerts、自动链接与 Emoji；链接使用系统浏览器打开，图片支持网络与 data URI 并提供加载 / 失败占位。
 - SSE 流式输出：支持 `delta.content`、`reasoning_content` / `reasoning`、`[DONE]` 与流内错误对象。
 - 服务端忽略 `stream=true` 时自动回退解析完整 JSON 响应。
 - HTTP 状态码 ≥ 400 时原样展示状态码与响应体；未收到任何内容就失败时回滚用户消息并回填输入框。
 - 多轮对话上下文、停止生成、清空对话、出错气泡与系统提示。
-- 配置保存：独立设置页面提供明确的「保存配置」按钮，保存成功显示「配置已保存」并弹出提示，失败给出错误提示；编辑时仍会防抖自动保存，发送时立即保存，应用切后台与销毁时再次保存，启动时自动载入。
+- 配置保存：主页面切换思考等级时立即保存；独立设置页面提供明确的「保存配置」按钮，保存成功显示「配置已保存」并弹出提示，失败给出错误提示；编辑时仍会防抖自动保存，发送时立即保存，应用切后台与销毁时再次保存，启动时自动载入。
   - Base URL、模型、思考等级与上下文长度存入 `shared_preferences`。
   - API Key 存入系统安全存储 `flutter_secure_storage`：Android 走 Keystore，iOS / macOS 走 Keychain，Windows 走凭据保护，Linux 走 libsecret。系统安全存储不可用时回退到偏好设置存储，此时不具备加密保护。
 - Material You 主题：由 `ColorScheme` 统一驱动；Android 12+ 与 Windows / macOS / Linux 通过 `dynamic_color` 读取系统动态色，不支持时回退到种子色生成的 Material 3 Expressive 色调，并自动跟随系统浅色 / 深色模式。
 - 字体：Latin 字母与数字使用随应用打包的 Google Sans Flex（SIL OFL 1.1），中文回退到 Microsoft YaHei UI、PingFang SC、Noto Sans CJK；排版采用 Material 3 2025 字阶与强调样式，按钮启用 Expressive 形状与尺寸。
 - 响应式布局：聊天主界面只承载对话，内容最大宽度 980；连接与模型设置是独立页面，通过右上角设置按钮进入，宽屏与窄屏行为一致，宽度 < 600 时采用紧凑排版。宽屏支持 `Enter` 发送、`Shift+Enter` 换行，手机端使用发送按钮。
 - Material 3 组件：使用 `AppBar`、`FilledButton`、`TextButton`、`IconButton`、`Card.filled`、`LoadingIndicator`、`DropdownButtonFormField` 等原生组件；气泡和输入区使用 tonal surface 与圆角形状表达层次，不使用投影。
-- 对话气泡、推理内容块、流式 Morphing LoadingIndicator、状态徽标、空状态引导、Markdown 富文本选择复制与中文输入法支持。
+- 对话气泡、推理内容块、流式 Morphing LoadingIndicator、输入区思考等级选择器、空状态引导、Markdown 富文本选择复制与中文输入法支持；界面不展示多余的说明与状态提示文字。
 - 对话历史仅保存在内存中，关闭应用后不保留。
 
 ## 架构
@@ -73,7 +73,7 @@ lib/
     widgets/                       展示组件
       chat_bubble.dart             用户/助手/错误气泡、思考块与流式 LoadingIndicator
       markdown_view.dart           Markdown 全功能渲染器与代码语法高亮
-      input_card.dart              tonal 输入区、附件 chips、添加文件按钮与状态徽标
+      input_card.dart              tonal 输入区、附件 chips、添加文件按钮与思考等级选择器
 assets/fonts/
   GoogleSansFlex-Variable.ttf       Google Sans Flex 可变字体
   GoogleSansFlex-OFL.txt            字体授权文件（SIL OFL 1.1）
@@ -259,14 +259,14 @@ flutter test
 - `test/files_screen_test.dart`：文件页打开、编辑、未保存标记、保存、另存为、关闭确认、新建文件、错误提示与移动端布局。
 - `test/markdown_view_test.dart`：标题、行内样式、列表、任务清单、引用、表格、Alerts、脚注、代码块与复制按钮、无效图片回退与链接回调。
 - `test/theme_test.dart`：Material 3 色彩角色、Google Sans Flex 与中文回退、Expressive 按钮、tonal surface 与深色主题。
-- `test/widget_test.dart`：宽屏发送、回车发送、Markdown 回复渲染、错误气泡与输入回填、独立设置页面、思考等级下拉选择、自定义上下文长度、显式保存、附件添加 / 移除 / 发送、文件页内容添加到对话、对话导出、移动端发送与停止、清空对话。
+- `test/widget_test.dart`：宽屏发送、回车发送、Markdown 回复渲染、错误气泡与输入回填、主页面思考等级选择与即时保存、独立设置页面、思考等级下拉选择、自定义上下文长度、显式保存、附件添加 / 移除 / 发送、文件页内容添加到对话、对话导出、移动端发送与停止、清空对话。
 
 ## 验证状态与已知限制
 
 本机环境已实际验证：
 
 - `flutter analyze`：0 个问题。
-- `flutter test`：62 个测试全部通过。
+- `flutter test`：63 个测试全部通过。
 - `flutter build web --release` 构建成功，并已打包为 `Controller-2.0.0-rc1-web.zip`。
 - `flutter build windows --release` 构建成功：产物位于 `build/windows/x64/runner/Release/controller.exe`，文件版本为 `2.0.0-rc1+1`，已做启动冒烟测试，窗口标题为 `Controller`，运行正常；分发包已打包为 `dist/Controller-2.0.0-rc1-windows-x64.zip`。
 - GitHub Actions `Release Build` 工作流运行成功：Android APK、Linux x64、macOS、iOS 四个构建任务全部通过，并将对应产物上传到 `v2.0.0-rc1` Release。

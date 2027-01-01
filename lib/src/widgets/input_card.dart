@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/chat_models.dart';
-import '../state/chat_controller.dart';
+import '../models/settings.dart';
 import '../theme.dart';
 
 const Key messageInputKey = ValueKey<String>('message-input');
+const Key reasoningSelectorKey = ValueKey<String>('reasoning-selector');
 
-/// 底部输入区：Material 3 tonal composer，内嵌无边框输入框与 Expressive 发送按钮。
+/// 底部输入区：tonal composer、附件 chips、主页面思考等级选择与发送按钮。
 class InputCard extends StatelessWidget {
   const InputCard({
     super.key,
@@ -15,13 +16,13 @@ class InputCard extends StatelessWidget {
     required this.onKeyEvent,
     required this.busy,
     required this.compact,
-    required this.statusText,
-    required this.statusKind,
     required this.onSendToggle,
     required this.attachments,
     required this.onAttach,
     required this.onRemoveAttachment,
     required this.attaching,
+    required this.reasoningEffort,
+    required this.onReasoningEffortChanged,
   });
 
   final TextEditingController controller;
@@ -29,13 +30,13 @@ class InputCard extends StatelessWidget {
   final FocusOnKeyEventCallback onKeyEvent;
   final bool busy;
   final bool compact;
-  final String statusText;
-  final ChatStatusKind statusKind;
   final VoidCallback onSendToggle;
   final List<ChatAttachment> attachments;
   final VoidCallback onAttach;
   final ValueChanged<int> onRemoveAttachment;
   final bool attaching;
+  final ReasoningEffort reasoningEffort;
+  final ValueChanged<ReasoningEffort> onReasoningEffortChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +102,7 @@ class InputCard extends StatelessWidget {
           compact ? AppSpacing.sm : AppSpacing.md,
           AppSpacing.sm,
           compact ? AppSpacing.sm : AppSpacing.md,
-          6,
+          8,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -177,20 +178,16 @@ class InputCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
               child: Row(
                 children: [
-                  StatusBadge(statusKind: statusKind, text: statusText),
-                  const Spacer(),
-                  if (!compact)
-                    Text(
-                      'Enter 发送 · Shift+Enter 换行',
-                      style: texts.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
+                  _ReasoningSelector(
+                    value: reasoningEffort,
+                    enabled: !busy,
+                    onChanged: onReasoningEffortChanged,
+                  ),
                 ],
               ),
             ),
@@ -201,41 +198,90 @@ class InputCard extends StatelessWidget {
   }
 }
 
-class StatusBadge extends StatelessWidget {
-  const StatusBadge({super.key, required this.statusKind, required this.text});
+class _ReasoningSelector extends StatelessWidget {
+  const _ReasoningSelector({
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
 
-  final ChatStatusKind statusKind;
-  final String text;
+  final ReasoningEffort value;
+  final bool enabled;
+  final ValueChanged<ReasoningEffort> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final Color color = switch (statusKind) {
-      ChatStatusKind.idle => scheme.primary,
-      ChatStatusKind.busy => scheme.tertiary,
-      ChatStatusKind.stopped => scheme.secondary,
-      ChatStatusKind.error => scheme.error,
-    };
-
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: theme.textTheme.labelMedium?.copyWith(
+    return PopupMenuButton<ReasoningEffort>(
+      key: reasoningSelectorKey,
+      enabled: enabled,
+      tooltip: '调整思考等级',
+      position: PopupMenuPosition.over,
+      color: scheme.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.mediumAll),
+      onSelected: onChanged,
+      itemBuilder: (BuildContext context) {
+        return [
+          for (final ReasoningEffort effort in ReasoningEffort.values)
+            PopupMenuItem<ReasoningEffort>(
+              value: effort,
+              child: Row(
+                children: [
+                  Icon(
+                    effort == value
+                        ? Icons.check_rounded
+                        : Icons.psychology_alt_outlined,
+                    size: 18,
+                    color: effort == value
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    effort.label,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: effort == value
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ];
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: AppRadii.fullAll,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.psychology_alt_outlined,
+              size: 16,
               color: scheme.onSurfaceVariant,
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            Text(
+              '思考 · ${value.label}',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_config.dart';
 import '../models/chat_models.dart';
+import '../models/settings.dart';
 import '../services/chat_exporter.dart';
 import '../services/file_service.dart';
 import '../state/chat_controller.dart';
@@ -334,7 +335,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final ColorScheme scheme = theme.colorScheme;
     final TextTheme texts = theme.textTheme;
     return AppBar(
-      toolbarHeight: compact ? 64 : 72,
+      toolbarHeight: 64,
       titleSpacing: compact ? AppSpacing.lg : AppSpacing.xl,
       title: Row(
         children: [
@@ -353,27 +354,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  appDisplayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: (texts.titleLargeEmphasized ?? texts.titleLarge)
-                      ?.copyWith(color: scheme.onSurface),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  'OpenAI 兼容接口 · 流式对话',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: texts.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+            child: Text(
+              appDisplayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (texts.titleLargeEmphasized ?? texts.titleLarge)?.copyWith(
+                color: scheme.onSurface,
+              ),
             ),
           ),
         ],
@@ -461,13 +448,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           onKeyEvent: _onInputKey,
           busy: _c.busy,
           compact: compact,
-          statusText: _c.statusText,
-          statusKind: _c.statusKind,
           onSendToggle: () => unawaited(_handleSendToggle()),
           attachments: _attachments,
           onAttach: () => unawaited(_handleAttachFiles()),
           onRemoveAttachment: _removeAttachment,
           attaching: _attaching,
+          reasoningEffort: _c.settings.reasoningEffort,
+          onReasoningEffortChanged: (ReasoningEffort effort) {
+            _c.updateSettings(reasoningEffort: effort);
+            setState(() {});
+            unawaited(_c.saveNow());
+          },
         ),
       ],
     );

@@ -238,25 +238,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const SizedBox(width: AppSpacing.lg),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '连接与模型',
-                                  style:
-                                      texts.titleLargeEmphasized ??
-                                      texts.titleLarge,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '修改时自动保存，也可以点击下方「保存配置」立即写入并确认。',
-                                  style: texts.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              '连接与模型',
+                              style:
+                                  texts.titleLargeEmphasized ??
+                                  texts.titleLarge,
                             ),
                           ),
                         ],
@@ -332,9 +318,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     Icons.psychology_alt_outlined,
                                     size: 20,
                                   ),
-                                  helperText:
-                                      '自动时不发送 reasoning_effort，其他等级会发送对应值',
-                                  helperMaxLines: 2,
                                 ),
                                 items: [
                                   for (final ReasoningEffort effort
@@ -370,9 +353,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     size: 20,
                                   ),
                                   suffixText: 'tokens',
-                                  helperText:
-                                      '自由填写正整数；发送前按该 token 预算裁剪较早历史并保留当前消息',
-                                  helperMaxLines: 2,
                                   errorText: _contextError,
                                 ),
                               ),
@@ -395,18 +375,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ] else
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            Expanded(
-                              child: _saved
-                                  ? _savedIndicator(context)
-                                  : Text(
-                                      '配置会自动保存，也可以手动立即保存。',
-                                      style: texts.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                            ),
-                            const SizedBox(width: AppSpacing.lg),
+                            if (_saved) ...[
+                              _savedIndicator(context),
+                              const SizedBox(width: AppSpacing.lg),
+                            ],
                             _saveButton(context),
                           ],
                         ),

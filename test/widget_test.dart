@@ -150,7 +150,7 @@ void main() {
 
     expect(controller.busy, isFalse);
     expect(find.textContaining('HTTP 401'), findsOneWidget);
-    expect(find.text('请求出错'), findsOneWidget);
+    expect(find.text('请求出错'), findsNothing);
     expect(find.text('发送'), findsOneWidget);
     final EditableText input = tester.widget<EditableText>(
       find.descendant(
@@ -211,6 +211,10 @@ void main() {
       expect(find.text('上下文长度'), findsOneWidget);
       expect(controller.settings.reasoningEffort, ReasoningEffort.auto);
       expect(controller.settings.contextLength, 32768);
+      expect(find.textContaining('修改时自动保存'), findsNothing);
+      expect(find.textContaining('reasoning_effort'), findsNothing);
+      expect(find.textContaining('自由填写正整数'), findsNothing);
+      expect(find.textContaining('配置会自动保存'), findsNothing);
 
       await tester.ensureVisible(find.byKey(settingsReasoningEffortFieldKey));
       await tester.tap(find.byKey(settingsReasoningEffortFieldKey));
@@ -238,6 +242,31 @@ void main() {
       expect(store.saved.contextLength, 12000);
       expect(store.saved.reasoningEffort, ReasoningEffort.high);
       expect(find.text('配置已保存'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'main page exposes reasoning effort selector and saves immediately',
+    (WidgetTester tester) async {
+      setSurface(tester, const Size(1200, 900));
+      final FakeLlmClient client = FakeLlmClient();
+      final MemorySettingsStore store = MemorySettingsStore();
+      final ChatController controller = makeController(client, store);
+
+      await tester.pumpWidget(wrap(controller));
+      expect(find.text('思考 · 自动'), findsOneWidget);
+      expect(find.text('OpenAI 兼容接口 · 流式对话'), findsNothing);
+      expect(find.text('● 就绪'), findsNothing);
+      expect(find.text('就绪'), findsNothing);
+
+      await tester.tap(find.byKey(reasoningSelectorKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('高').last);
+      await tester.pumpAndSettle();
+
+      expect(controller.settings.reasoningEffort, ReasoningEffort.high);
+      expect(store.saved.reasoningEffort, ReasoningEffort.high);
+      expect(find.text('思考 · 高'), findsOneWidget);
     },
   );
 
