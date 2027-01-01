@@ -1,0 +1,17 @@
+# 静态分析配置：启用 flutter_lints 推荐规则，排除各平台生成的工程目录。
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+
+linter:
+  rules:
+    # 控制器保持私有字段、公开命名参数，这里不强制初始化形参写法。
+    prefer_initializing_formals: false
