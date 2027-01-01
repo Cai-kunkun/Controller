@@ -204,6 +204,7 @@ bash build.sh
 ## 版本与发布
 
 - 当前版本：`2.0.0-rc1`，`pubspec.yaml` 中写为 `2.0.0-rc1+1`；GitHub Release 使用标签 `v2.0.0-rc1`。
+- Release 页面：<https://github.com/Cai-kunkun/Controller/releases/tag/v2.0.0-rc1>，标记为预发布版本。
 - 分支说明：`main` 为 Flutter 版本；`archive/kotlin` 保存原 Kotlin Android Agent 版本完整历史；`flutter-material-you` 为 Flutter 功能的开发分支历史。
 - Release 资产包含：
   - `Controller-2.0.0-rc1-windows-x64.zip`
@@ -268,9 +269,11 @@ flutter test
 - `flutter test`：62 个测试全部通过。
 - `flutter build web --release` 构建成功，并已打包为 `Controller-2.0.0-rc1-web.zip`。
 - `flutter build windows --release` 构建成功：产物位于 `build/windows/x64/runner/Release/controller.exe`，文件版本为 `2.0.0-rc1+1`，已做启动冒烟测试，窗口标题为 `Controller`，运行正常；分发包已打包为 `dist/Controller-2.0.0-rc1-windows-x64.zip`。
+- GitHub Actions `Release Build` 工作流运行成功：Android APK、Linux x64、macOS、iOS 四个构建任务全部通过，并将对应产物上传到 `v2.0.0-rc1` Release。
+- GitHub Release `v2.0.0-rc1` 已包含 Windows x64、Web、Android APK、Linux x64、macOS 与 iOS 共六个平台资产。
 - 交互式编译脚本：`build.bat` 的无效输入重新询问、全部选 n 退出、确认取消、Web 构建与 Windows 桌面构建均通过；`build.sh` 通过 `bash -n` 语法检查，并在 Git Bash 中用假 flutter 验证了无效输入、选择目标、`flutter pub get`、`flutter build ... --release --no-pub`、全部跳过与取消流程。
 
-未在本机构建的产物：Android APK、iOS IPA、macOS app、Linux 二进制。本机没有安装 Android SDK、Xcode / CocoaPods 及 GTK 等 Linux 桌面依赖，请在对应平台使用上方命令构建。各平台工程目录与权限配置已就绪。
+本机 Windows 环境直接构建并验证了 Windows 与 Web；Android、Linux、macOS、iOS 由 GitHub Actions 的对应系统 Runner 构建成功并上传到 Release，本机未直接编译这四个平台。
 
 已知限制：
 
