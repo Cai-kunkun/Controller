@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:llm_chat_flutter/src/models/chat_models.dart';
 import 'package:llm_chat_flutter/src/models/settings.dart';
 import 'package:llm_chat_flutter/src/services/llm_client.dart';
+import 'package:llm_chat_flutter/src/services/file_service.dart';
 import 'package:llm_chat_flutter/src/services/settings_store.dart';
 
 /// 内存配置存储，记录保存次数与最后一次保存内容。
@@ -64,5 +65,59 @@ class FakeLlmClient implements LlmClient {
     closed = true;
     final StreamController<LlmEvent>? c = _controller;
     if (c != null && !c.isClosed) c.close();
+  }
+}
+
+class SavedFileCall {
+  SavedFileCall({
+    required this.existingPath,
+    required this.suggestedName,
+    required this.content,
+    required this.saveAs,
+  });
+
+  final String? existingPath;
+  final String suggestedName;
+  final String content;
+  final bool saveAs;
+}
+
+/// 可控的文件服务假实现，用于文件页、附件与导出测试。
+class FakeFileService implements FileService {
+  OpenTextFilesResult nextOpen = const OpenTextFilesResult(
+    files: <TextFileData>[],
+    errors: <String>[],
+  );
+  bool throwOnPick = false;
+  bool cancelSave = false;
+  final List<SavedFileCall> saveCalls = <SavedFileCall>[];
+
+  @override
+  Future<OpenTextFilesResult> pickTextFiles() async {
+    if (throwOnPick) {
+      throw const FileOperationException('无法打开文件选择器');
+    }
+    return nextOpen;
+  }
+
+  @override
+  Future<SavedTextFile?> saveText({
+    String? existingPath,
+    required String suggestedName,
+    required String content,
+    bool saveAs = false,
+  }) async {
+    saveCalls.add(
+      SavedFileCall(
+        existingPath: existingPath,
+        suggestedName: suggestedName,
+        content: content,
+        saveAs: saveAs,
+      ),
+    );
+    if (cancelSave) return null;
+    String name = suggestedName.split(RegExp(r'[/\\]')).last;
+    if (!name.contains('.')) name = '$name.txt';
+    return SavedTextFile(name: name, path: existingPath ?? 'C:/fake/$name');
   }
 }

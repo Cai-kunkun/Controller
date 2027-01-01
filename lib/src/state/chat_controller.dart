@@ -94,10 +94,13 @@ class ChatController extends ChangeNotifier {
   }
 
   /// 发送一条用户消息；返回的 Future 在本次回复结束、停止或出错时完成。
-  Future<SendOutcome> send(String rawText) {
+  Future<SendOutcome> send(
+    String rawText, {
+    List<ChatAttachment> attachments = const <ChatAttachment>[],
+  }) {
     if (_busy) return Future<SendOutcome>.value(SendOutcome.validationFailed);
     final String text = rawText.trim();
-    if (text.isEmpty) {
+    if (text.isEmpty && attachments.isEmpty) {
       return Future<SendOutcome>.value(SendOutcome.validationFailed);
     }
 
@@ -123,9 +126,19 @@ class ChatController extends ChangeNotifier {
     );
     unawaited(saveNow()); // 配置合法时立即保存
 
-    _history.add(ChatTurn(role: 'user', content: text));
+    _history.add(
+      ChatTurn(
+        role: 'user',
+        content: buildUserContentWithAttachments(text, attachments),
+      ),
+    );
     _messages.add(
-      ChatMessage(id: _nextId++, kind: ChatKind.user, content: text),
+      ChatMessage(
+        id: _nextId++,
+        kind: ChatKind.user,
+        content: text,
+        attachments: List<ChatAttachment>.unmodifiable(attachments),
+      ),
     );
     _messages.add(
       ChatMessage(id: _nextId++, kind: ChatKind.assistant, streaming: true),

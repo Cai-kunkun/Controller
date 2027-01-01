@@ -1,6 +1,6 @@
 # Controller · Flutter
 
-Controller 是一个基于 Flutter 的 OpenAI 兼容流式聊天客户端：一套 Dart 代码覆盖 Android、iOS、Windows、macOS、Linux 与 Web。界面采用 Material You（Material Design 3）设计，支持系统动态取色、浅色与深色主题以及 Google Sans Flex 字体；提供独立设置页面、显式保存配置、模型思考等级、自定义上下文长度与全功能 Markdown 渲染。
+Controller 是一个基于 Flutter 的 OpenAI 兼容流式聊天客户端：一套 Dart 代码覆盖 Android、iOS、Windows、macOS、Linux 与 Web。界面采用 Material You（Material Design 3）设计，支持系统动态取色、浅色与深色主题以及 Google Sans Flex 字体；提供独立设置页面、显式保存配置、模型思考等级、自定义上下文长度、可操作本地文件的全功能 Markdown 聊天体验。
 
 | 桌面端浅色 | 桌面端深色 |
 | --- | --- |
@@ -10,9 +10,15 @@ Controller 是一个基于 Flutter 的 OpenAI 兼容流式聊天客户端：一�
 | --- | --- | --- |
 | ![桌面端设置截图](docs/screenshot_desktop_settings.png) | ![移动端截图](docs/screenshot_mobile.png) | ![移动端设置截图](docs/screenshot_mobile_settings.png) |
 
+| 桌面端文件页 | 桌面端附件输入 | 移动端文件页 |
+| --- | --- | --- |
+| ![桌面端文件页截图](docs/screenshot_desktop_files.png) | ![桌面端附件截图](docs/screenshot_desktop_attachment.png) | ![移动端文件页截图](docs/screenshot_mobile_files.png) |
+
 ## 功能特性
 
 - 自定义 Base URL、API Key、模型名称，兼容任意 OpenAI 兼容 `/chat/completions` 服务。
+- 文件操作：独立「文件」页面支持打开本地文本 / 代码文件、多文件切换、在线编辑、未保存标记、关闭前确认、保存、另存为、`Ctrl+S` / `Cmd+S` 快捷键，并可把当前文件内容一键添加到对话。
+- 附件与导出：输入区可通过回形针按钮添加最多 5 个文本文件附件、查看文件 chip 并移除；发送时把附件名与完整内容注入 user 消息上下文；右上角「导出对话」可把当前对话与附件导出为 Markdown 文件。
 - 模型思考等级：可选自动、低、中、高；非自动时作为 `reasoning_effort` 发送，自动时不发送该字段，保持对普通模型的兼容。
 - 上下文长度：由用户自行填写正整数 token 数，默认 32768；发送前按该预算从最新消息向前保留历史并裁剪较早消息，始终保留当前用户消息，裁剪后不会以 assistant 消息开头。
 - Markdown 全功能渲染：助手回复支持标题、粗体、斜体、删除线、行内代码、带语法高亮与复制按钮的代码块、有序 / 无序 / 任务 / 嵌套列表、引用、带对齐的表格、链接、图片、分隔线、脚注、GitHub Alerts、自动链接与 Emoji；链接使用系统浏览器打开，图片支持网络与 data URI 并提供加载 / 失败占位。
@@ -44,9 +50,12 @@ lib/
     models/                        纯数据模型，无外部依赖
       settings.dart                Settings、ReasoningEffort，自定义整数 contextLength
       chat_models.dart             ChatKind / ChatMessage / ChatTurn
+                                    + ChatAttachment 与附件内容合成
     services/                      平台与网络能力
       endpoint.dart                Base URL 拼接与校验
       context_window.dart          近似 token 估算与上下文长度裁剪
+      file_service.dart            文件选择、UTF-8 校验、读取、保存与另存为
+      chat_exporter.dart           对话导出为 Markdown
       sse_parser.dart              SSE 行解析、非流式响应解析
       llm_client.dart              LlmClient 抽象 + HttpLlmClient
       settings_store.dart          SettingsStore 抽象
@@ -56,22 +65,25 @@ lib/
     screens/
       chat_screen.dart             聊天主界面与设置入口
       settings_screen.dart         独立设置页面、自定义上下文长度与显式保存配置
+      files_screen.dart            独立文件页：打开、新建、编辑、保存、另存为、添加到对话
     widgets/                       展示组件
       chat_bubble.dart             用户/助手/错误气泡、思考块与流式 LoadingIndicator
       markdown_view.dart           Markdown 全功能渲染器与代码语法高亮
-      input_card.dart              tonal 输入区、Expressive 发送/停止按钮与状态徽标
+      input_card.dart              tonal 输入区、附件 chips、添加文件按钮与状态徽标
 assets/fonts/
   GoogleSansFlex-Variable.ttf       Google Sans Flex 可变字体
   GoogleSansFlex-OFL.txt            字体授权文件（SIL OFL 1.1）
 build.bat                         Windows 交互式编译脚本
 build.sh                          macOS / Linux 交互式编译脚本
 test/
-  support/fakes.dart               FakeLlmClient、MemorySettingsStore
+  support/fakes.dart               FakeLlmClient、MemorySettingsStore、FakeFileService
   sse_parser_test.dart             端点与解析测试
   llm_client_test.dart             本地 HttpServer 集成测试
   chat_controller_test.dart        状态机与持久化测试
   context_window_test.dart         token 估算与上下文裁剪测试
   device_settings_store_test.dart  设置持久化与回退测试
+  file_service_test.dart           文本解码、附件合成与对话导出测试
+  files_screen_test.dart           文件页打开、编辑、保存、另存为与关闭确认测试
   markdown_view_test.dart          Markdown 语法、代码复制、链接与图片回退测试
   theme_test.dart                  色板、字体、Expressive 按钮与深色主题测试
   widget_test.dart                 宽窄屏组件交互测试
@@ -79,16 +91,19 @@ docs/
   screenshot_desktop.png           桌面端浅色截图
   screenshot_desktop_dark.png      桌面端深色截图
   screenshot_desktop_settings.png  桌面端设置页面截图
+  screenshot_desktop_files.png     桌面端文件页面截图
+  screenshot_desktop_attachment.png 桌面端附件输入截图
   screenshot_mobile.png            移动端对话截图
   screenshot_mobile_settings.png   移动端设置页面截图
+  screenshot_mobile_files.png      移动端文件页面截图
 android/ ios/ windows/ macos/ linux/ web/   各平台工程
 ```
 
 各层职责：
 
-- **界面层** `screens/` 与 `widgets/`：只负责渲染与收集用户输入。`ChatScreen` 持有输入框与按钮控制器，监听 `ChatController` 并重建界面；`SettingsScreen` 是独立路由页面，持有设置输入控制器并通过回调更新控制器；`MarkdownView` 负责助手回复的 Markdown 解析与渲染；各组件不直接访问服务。
-- **状态层** `state/chat_controller.dart`：聊天核心状态机。维护消息列表、多轮历史、`busy` 与状态文案，管理流式订阅的启动、停止与收尾，处理错误回滚与配置防抖保存。界面只调用 `send`、`stop`、`clear`、`updateSettings`、`saveNow`。
-- **服务层** `services/`：`LlmClient` 抽象定义流式事件 `LlmEvent`；`HttpLlmClient` 负责构造 `/chat/completions` 请求并逐块读取 SSE；`SseParser` 把文本行解析为语义事件；`SettingsStore` 抽象配置持久化，`DeviceSettingsStore` 组合偏好设置与系统安全存储。
+- **界面层** `screens/` 与 `widgets/`：只负责渲染与收集用户输入。`ChatScreen` 持有输入框、附件草稿与按钮控制器；`SettingsScreen` 是独立设置路由页；`FilesScreen` 是独立文件路由页，持有已打开文档的编辑控制器；`MarkdownView` 负责助手回复的 Markdown 解析与渲染；各组件通过注入的服务接口访问文件能力。
+- **状态层** `state/chat_controller.dart`：聊天核心状态机。维护消息列表、多轮历史、`busy` 与状态文案，管理流式订阅的启动、停止与收尾，处理错误回滚与配置防抖保存。界面只调用 `send`、`stop`、`clear`、`updateSettings`、`saveNow`；`send` 支持附带 `ChatAttachment` 列表。
+- **服务层** `services/`：`LlmClient` 抽象定义流式事件 `LlmEvent`；`HttpLlmClient` 负责构造 `/chat/completions` 请求并逐块读取 SSE；`SseParser` 把文本行解析为语义事件；`FileService` 抽象并实现文本文件选择、UTF-8 校验、保存与另存为；`buildConversationMarkdown` 负责导出对话；`SettingsStore` 抽象配置持久化，`DeviceSettingsStore` 组合偏好设置与系统安全存储。
 - **模型层** `models/`：只含不可变配置与聊天数据类，供所有层共享。
 
 数据流：
@@ -104,6 +119,12 @@ android/ ios/ windows/ macos/ linux/ web/   各平台工程
   → ChatScreen 重建 → ChatItemView 显示气泡与思考过程，助手正文交给 MarkdownView 渲染
   → done：收尾、写入历史；error：显示错误气泡并视情况回滚输入
 
+文件操作
+  → ChatScreen 文件按钮 → FilesScreen：打开 / 新建 / 编辑 / 保存 / 另存为
+  → 点击「添加到对话」→ 返回 ChatAttachment → 显示为输入区附件 chip
+  → 发送时 buildUserContentWithAttachments 把附件内容注入 user 消息并随请求发送
+  → 导出对话 → buildConversationMarkdown → FileService.saveText 写入 Markdown 文件
+
 配置编辑
   → SettingsScreen.onChanged → ChatController.updateSettings（450ms 防抖）
   → 点击「保存配置」→ ChatController.saveNow 立即写入并反馈成功 / 失败
@@ -116,7 +137,7 @@ android/ ios/ windows/ macos/ linux/ web/   各平台工程
 ## 环境要求
 
 - Flutter 3.50.4 stable / Dart 3.14.4（`pubspec.yaml` 约束 `sdk: ^3.14.4`，Material 组件来自 `material_ui` 包）。
-- `material_ui` 1.14.0（含 Material 3 Expressive 按钮与 2025 字阶）、`dynamic_color` 2.1.0、`markdown` 7.4.0、`highlight` 0.7.0、`url_launcher` 6.3.3。
+- `material_ui` 1.14.0（含 Material 3 Expressive 按钮与 2025 字阶）、`dynamic_color` 2.1.0、`markdown` 7.4.0、`highlight` 0.7.0、`url_launcher` 6.3.3、`file_selector` 1.1.0。
 - 各目标平台工具链：Android SDK、Xcode（iOS/macOS）、Visual Studio（Windows）、Linux 桌面开发依赖。
 - Windows 桌面构建含插件时需要开启 Windows 开发者模式以支持符号链接；或直接使用下方的交互式编译脚本，它会自动用目录联接兜底。
 
@@ -181,6 +202,7 @@ bash build.sh
 - 使用 `package:http`：在移动端与桌面端通过 `StreamedResponse` 逐块读取响应；Web 端受浏览器与 HTTP 实现限制，可能需要等完整响应返回后才显示内容。
 - 为支持自定义 Base URL，Android 开启了 `usesCleartextTraffic`，iOS 配置了 `NSAllowsArbitraryLoads`；生产环境建议使用 HTTPS 并收紧这些配置。
 - 发送失败且未收到内容时，界面会移除空的助手占位、回滚最后一条用户消息并把文本回填到输入框。
+- 文件操作只在用户通过系统文件对话框明确选择文件或保存位置后进行；读取时限制单文件 1 MB，拒绝二进制与无效 UTF-8 内容，单条用户消息最多附带 5 个文件附件。
 
 ## 测试与静态分析
 
@@ -194,16 +216,18 @@ flutter test
 - `test/chat_controller_test.dart`：流式状态机、历史上下文、停止、出错回滚、配置即时保存与防抖保存、清空。
 - `test/context_window_test.dart`：CJK / ASCII token 估算、按预算裁剪历史、始终保留最新消息、裁剪后不以 assistant 开头。
 - `test/device_settings_store_test.dart`：思考等级与自定义上下文长度的保存 / 读取、旧枚举值迁移，以及无效或缺失值的默认回退。
+- `test/file_service_test.dart`：UTF-8 / BOM、二进制与超限校验、附件提示词合成、对话 Markdown 导出与代码围栏转义。
+- `test/files_screen_test.dart`：文件页打开、编辑、未保存标记、保存、另存为、关闭确认、新建文件、错误提示与移动端布局。
 - `test/markdown_view_test.dart`：标题、行内样式、列表、任务清单、引用、表格、Alerts、脚注、代码块与复制按钮、无效图片回退与链接回调。
 - `test/theme_test.dart`：Material 3 色彩角色、Google Sans Flex 与中文回退、Expressive 按钮、tonal surface 与深色主题。
-- `test/widget_test.dart`：宽屏发送、回车发送、Markdown 回复渲染、错误气泡与输入回填、独立设置页面、思考等级下拉选择、自定义上下文长度、显式保存、移动端发送与停止、清空对话。
+- `test/widget_test.dart`：宽屏发送、回车发送、Markdown 回复渲染、错误气泡与输入回填、独立设置页面、思考等级下拉选择、自定义上下文长度、显式保存、附件添加 / 移除 / 发送、文件页内容添加到对话、对话导出、移动端发送与停止、清空对话。
 
 ## 验证状态与已知限制
 
 本机环境已实际验证：
 
 - `flutter analyze`：0 个问题。
-- `flutter test`：52 个测试全部通过。
+- `flutter test`：62 个测试全部通过。
 - `flutter build web --release` 构建成功，并用无头 Chrome 实际渲染验证了宽屏与窄屏布局。
 - `flutter build windows --release` 构建成功：产物位于 `build/windows/x64/runner/Release/controller.exe`，已做启动冒烟测试，窗口标题为 `Controller`，运行正常；分发包已打包为 `dist/Controller-Windows-x64.zip`。
 - 交互式编译脚本：`build.bat` 的无效输入重新询问、全部选 n 退出、确认取消、Web 构建与 Windows 桌面构建均通过；`build.sh` 通过 `bash -n` 语法检查，并在 Git Bash 中用假 flutter 验证了无效输入、选择目标、`flutter pub get`、`flutter build ... --release --no-pub`、全部跳过与取消流程。
@@ -218,4 +242,5 @@ flutter test
 - 系统动态取色不可用时（如部分 Windows 10 或 Web 环境）会使用种子色生成的 Material You 配色；Google Sans Flex 不含中文字形，中文由系统无衬线字体回退显示。
 - 上下文长度由客户端按近似 token 估算裁剪历史，不改变模型自身的最大上下文；`reasoning_effort` 仅对支持该字段的模型与服务端生效。
 - Markdown 原始 HTML 以纯文本显示、不执行脚本；数学公式与滚动到脚注锚点未实现；远程图片需要设备可访问对应地址。
+- 文件页只处理 UTF-8 文本与代码文件，单文件不超过 1 MB；附件以文本方式注入 user 消息，不是 OpenAI 多模态文件接口；Web 端保存会触发浏览器下载副本，无法原位覆盖已打开文件。
 - 使用 Flutter 默认应用图标，未另做品牌图标。

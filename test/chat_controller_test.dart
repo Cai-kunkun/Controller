@@ -211,6 +211,28 @@ void main() {
     expect(store.saved.baseUrl, 'https://api.example.com/v1');
   });
 
+  test(
+    'send injects attachments and allows attachment-only messages',
+    () async {
+      final Future<SendOutcome> future = controller.send(
+        '',
+        attachments: const <ChatAttachment>[
+          ChatAttachment(name: 'notes.md', content: '# 笔记\n内容', byteLength: 12),
+        ],
+      );
+      expect(controller.busy, isTrue);
+      expect(controller.messages.first.content, '');
+      expect(controller.messages.first.attachments.single.name, 'notes.md');
+      final LlmCall call = client.calls.single;
+      expect(call.messages.single.role, 'user');
+      expect(call.messages.single.content, contains('--- 文件: notes.md ---'));
+      expect(call.messages.single.content, contains('# 笔记\n内容'));
+      client.add(const LlmEvent(LlmEventKind.content, '收到附件'));
+      client.add(const LlmEvent(LlmEventKind.done));
+      expect(await future, SendOutcome.completed);
+    },
+  );
+
   test('clear resets messages and history only when idle', () async {
     final Future<SendOutcome> first = controller.send('hi');
     client.add(const LlmEvent(LlmEventKind.content, 'hello'));

@@ -15,6 +15,18 @@ const List<String> appFontFallback = [
   'sans-serif',
 ];
 
+/// 代码编辑器与代码块使用的等宽字体，并保留中文回退。
+const String appCodeFontFamily = 'Consolas';
+const List<String> appCodeFontFallback = <String>[
+  ...appFontFallback,
+  'Cascadia Mono',
+  'Menlo',
+  'Monaco',
+  'Roboto Mono',
+  'Courier New',
+  'monospace',
+];
+
 /// Material Design 3 形状比例：4 / 8 / 12 / 16 / 28 / full。
 abstract final class AppRadii {
   static const double small = 8;
@@ -207,15 +219,25 @@ ThemeData buildAppTheme({
       selectedLabelTextStyle: TextStyle(
         color: scheme.onSurface,
         fontWeight: FontWeight.w700,
+        fontFamily: appFontFamily,
+        fontFamilyFallback: appFontFallback,
       ),
       unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-      unselectedLabelTextStyle: TextStyle(color: scheme.onSurfaceVariant),
+      unselectedLabelTextStyle: TextStyle(
+        color: scheme.onSurfaceVariant,
+        fontFamily: appFontFamily,
+        fontFamilyFallback: appFontFallback,
+      ),
       useIndicator: true,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: scheme.inverseSurface,
-      contentTextStyle: TextStyle(color: scheme.onInverseSurface),
+      contentTextStyle: TextStyle(
+        color: scheme.onInverseSurface,
+        fontFamily: appFontFamily,
+        fontFamilyFallback: appFontFallback,
+      ),
       actionTextColor: scheme.inversePrimary,
       elevation: 0,
       shape: const RoundedRectangleBorder(borderRadius: AppRadii.mediumAll),

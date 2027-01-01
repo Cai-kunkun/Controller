@@ -82,12 +82,72 @@ class _UserBubble extends StatelessWidget {
                     horizontal: compact ? 16 : 18,
                     vertical: compact ? 12 : 13,
                   ),
-                  child: Text(
-                    message.content,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                      height: 1.55,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (message.content.trim().isNotEmpty)
+                        Text(
+                          message.content,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: scheme.onPrimaryContainer,
+                            height: 1.55,
+                          ),
+                        ),
+                      if (message.content.trim().isNotEmpty &&
+                          message.attachments.isNotEmpty)
+                        const SizedBox(height: AppSpacing.sm),
+                      for (int i = 0; i < message.attachments.length; i++)
+                        Padding(
+                          padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                          child: Material(
+                            color: scheme.onPrimaryContainer.withValues(
+                              alpha: 0.08,
+                            ),
+                            borderRadius: AppRadii.mediumAll,
+                            clipBehavior: Clip.antiAlias,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.description_outlined,
+                                    size: 16,
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      message.attachments[i].name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: scheme.onPrimaryContainer,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _formatAttachmentSize(
+                                      message.attachments[i].byteLength,
+                                    ),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: scheme.onPrimaryContainer
+                                          .withValues(alpha: 0.75),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -97,6 +157,12 @@ class _UserBubble extends StatelessWidget {
       },
     );
   }
+}
+
+String _formatAttachmentSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
 class _AssistantBubble extends StatelessWidget {

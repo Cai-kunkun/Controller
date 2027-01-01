@@ -11,17 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme.dart';
 
-const String _codeFontFamily = 'Consolas';
-const List<String> _codeFontFallback = <String>[
-  'Cascadia Mono',
-  'Menlo',
-  'Monaco',
-  'Roboto Mono',
-  'Courier New',
-  ...appFontFallback,
-  'monospace',
-];
-
 /// 将助手回复渲染为 Markdown。
 ///
 /// 基于 `markdown` 的 GitHub Web 扩展集，支持标题、段落、强调、删除线、
@@ -383,8 +372,8 @@ class _MarkdownBlocks extends StatelessWidget {
             TextSpan(
               text: node.textContent,
               style: style.copyWith(
-                fontFamily: _codeFontFamily,
-                fontFamilyFallback: _codeFontFallback,
+                fontFamily: appCodeFontFamily,
+                fontFamilyFallback: appCodeFontFallback,
                 fontSize: (style.fontSize ?? 16) * 0.92,
                 backgroundColor: scheme.surfaceContainerHighest,
                 color: scheme.onSurface,
@@ -907,8 +896,8 @@ class _CodeBlockState extends State<_CodeBlock> {
     final TextTheme texts = theme.textTheme;
     final String label = widget.language.isEmpty ? '纯文本' : widget.language;
     final TextStyle codeStyle = TextStyle(
-      fontFamily: _codeFontFamily,
-      fontFamilyFallback: _codeFontFallback,
+      fontFamily: appCodeFontFamily,
+      fontFamilyFallback: appCodeFontFallback,
       fontSize: 13.5,
       height: 1.55,
       color: scheme.onSurface,

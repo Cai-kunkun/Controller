@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:llm_chat_flutter/src/models/chat_models.dart';
 import 'package:llm_chat_flutter/src/models/settings.dart';
 import 'package:llm_chat_flutter/src/screens/chat_screen.dart';
+import 'package:llm_chat_flutter/src/screens/files_screen.dart';
 import 'package:llm_chat_flutter/src/screens/settings_screen.dart';
+import 'package:llm_chat_flutter/src/services/file_service.dart';
 import 'package:llm_chat_flutter/src/services/llm_client.dart';
 import 'package:llm_chat_flutter/src/state/chat_controller.dart';
 import 'package:llm_chat_flutter/src/theme.dart';
@@ -264,6 +266,127 @@ void main() {
     expect(controller.busy, isFalse);
     expect(find.text('已停止生成'), findsOneWidget);
     expect(find.text('发送'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('composer attaches, removes, and sends text file contents', (
+    WidgetTester tester,
+  ) async {
+    setSurface(tester, const Size(1200, 900));
+    final FakeLlmClient client = FakeLlmClient();
+    final MemorySettingsStore store = MemorySettingsStore();
+    final ChatController controller = makeController(client, store);
+    const String fileContent = '# 笔记\n正文';
+    final FakeFileService files = FakeFileService()
+      ..nextOpen = OpenTextFilesResult(
+        files: <TextFileData>[
+          TextFileData(
+            name: 'notes.md',
+            path: 'C:/notes.md',
+            content: fileContent,
+            byteLength: fileContent.length,
+          ),
+        ],
+        errors: const <String>[],
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: ChatScreen(controller: controller, fileService: files),
+      ),
+    );
+    await tester.tap(find.byTooltip('添加文件'));
+    await tester.pumpAndSettle();
+    expect(find.text('notes.md'), findsOneWidget);
+    expect(find.byTooltip('移除附件'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('移除附件'));
+    await tester.pump();
+    expect(find.text('notes.md'), findsNothing);
+
+    await tester.tap(find.byTooltip('添加文件'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(messageInputKey), '请总结附件');
+    await tester.tap(find.text('发送'));
+    await tester.pump();
+
+    final LlmCall call = client.calls.single;
+    expect(call.messages.single.content, contains('请总结附件'));
+    expect(call.messages.single.content, contains('--- 文件: notes.md ---'));
+    expect(call.messages.single.content, contains(fileContent));
+    expect(controller.messages.first.attachments.single.name, 'notes.md');
+
+    client.add(const LlmEvent(LlmEventKind.content, '文件已读取'));
+    client.add(const LlmEvent(LlmEventKind.done));
+    await tester.pumpAndSettle();
+    expect(find.text('notes.md'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('file page hands edited content to chat and exports Markdown', (
+    WidgetTester tester,
+  ) async {
+    setSurface(tester, const Size(1200, 900));
+    final FakeLlmClient client = FakeLlmClient();
+    final MemorySettingsStore store = MemorySettingsStore();
+    final ChatController controller = makeController(client, store);
+    final FakeFileService files = FakeFileService()
+      ..nextOpen = const OpenTextFilesResult(
+        files: <TextFileData>[
+          TextFileData(
+            name: 'notes.md',
+            path: 'C:/notes.md',
+            content: '旧内容',
+            byteLength: 9,
+          ),
+        ],
+        errors: <String>[],
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: ChatScreen(controller: controller, fileService: files),
+      ),
+    );
+    await tester.tap(find.byTooltip('文件'));
+    await tester.pumpAndSettle();
+    expect(find.text('文件'), findsOneWidget);
+
+    await tester.tap(find.byKey(filesOpenActionKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(filesEditorFieldKey), '# 新内容\n文件正文');
+    await tester.pump();
+    await tester.tap(find.byKey(filesAttachToChatKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('文件'), findsOneWidget);
+    expect(find.text('notes.md'), findsOneWidget);
+
+    await tester.enterText(find.byKey(messageInputKey), '读取文件');
+    await tester.tap(find.text('发送'));
+    await tester.pump();
+    expect(
+      client.calls.single.messages.single.content,
+      contains('# 新内容\n文件正文'),
+    );
+    client.add(const LlmEvent(LlmEventKind.content, '已读取文件'));
+    client.add(const LlmEvent(LlmEventKind.done));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('导出对话'));
+    await tester.pumpAndSettle();
+    expect(files.saveCalls, hasLength(1));
+    final SavedFileCall call = files.saveCalls.single;
+    expect(call.saveAs, isTrue);
+    expect(call.suggestedName, startsWith('controller-chat-'));
+    expect(call.suggestedName, endsWith('.md'));
+    expect(call.content, contains('# Controller 对话导出'));
+    expect(call.content, contains('读取文件'));
+    expect(call.content, contains('已读取文件'));
+    expect(call.content, contains('# 新内容\n文件正文'));
+    expect(find.textContaining('对话已导出：'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

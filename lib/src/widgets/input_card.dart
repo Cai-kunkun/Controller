@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/chat_models.dart';
 import '../state/chat_controller.dart';
 import '../theme.dart';
 
@@ -17,6 +18,10 @@ class InputCard extends StatelessWidget {
     required this.statusText,
     required this.statusKind,
     required this.onSendToggle,
+    required this.attachments,
+    required this.onAttach,
+    required this.onRemoveAttachment,
+    required this.attaching,
   });
 
   final TextEditingController controller;
@@ -27,6 +32,10 @@ class InputCard extends StatelessWidget {
   final String statusText;
   final ChatStatusKind statusKind;
   final VoidCallback onSendToggle;
+  final List<ChatAttachment> attachments;
+  final VoidCallback onAttach;
+  final ValueChanged<int> onRemoveAttachment;
+  final bool attaching;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +55,7 @@ class InputCard extends StatelessWidget {
         textInputAction: TextInputAction.newline,
         style: texts.bodyLarge?.copyWith(height: 1.45),
         decoration: InputDecoration(
-          hintText: '输入消息…',
+          hintText: attachments.isEmpty ? '输入消息…' : '添加说明，或直接发送附件…',
           filled: false,
           isDense: true,
           contentPadding: EdgeInsets.symmetric(
@@ -97,11 +106,71 @@ class InputCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (attachments.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  compact ? AppSpacing.xs : AppSpacing.sm,
+                  2,
+                  compact ? AppSpacing.xs : AppSpacing.sm,
+                  6,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (int i = 0; i < attachments.length; i++)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: compact ? 220 : 280,
+                          ),
+                          child: InputChip(
+                            key: ValueKey<String>(
+                              'attachment-chip-${attachments[i].name}-$i',
+                            ),
+                            avatar: const Icon(
+                              Icons.description_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              attachments[i].name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onDeleted: busy
+                                ? null
+                                : () => onRemoveAttachment(i),
+                            deleteIcon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                            ),
+                            deleteButtonTooltipMessage: '移除附件',
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(child: field),
                 SizedBox(width: compact ? 2 : AppSpacing.sm),
+                IconButton(
+                  tooltip: '添加文件',
+                  onPressed: busy || attaching ? null : onAttach,
+                  icon: attaching
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.attach_file_rounded),
+                ),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
                   child: sendButton,
