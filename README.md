@@ -2,6 +2,8 @@
 
 Controller 是一个基于 Flutter 的 OpenAI 兼容流式聊天客户端：一套 Dart 代码覆盖 Android、iOS、Windows、macOS、Linux 与 Web。界面采用 Material You（Material Design 3）设计，支持系统动态取色、浅色与深色主题以及 Google Sans Flex 字体；提供独立设置页面、显式保存配置、模型思考等级、自定义上下文长度、可操作本地文件的全功能 Markdown 聊天体验。
 
+当前发布版本为 `2.0.0-rc1`。主分支 `main` 已切换为 Flutter 版本，原 Kotlin Android Agent 版本完整归档在 `archive/kotlin` 分支。
+
 <img src="docs/icon_concepts/01-mint-command-c.png" width="148" alt="Controller 应用图标：薄荷指令 C">
 
 | 桌面端浅色 | 桌面端深色 |
@@ -82,6 +84,8 @@ assets/branding/
   app_icon_fullbleed_1024.png       1024px 不透明全出血母版
 build.bat                         Windows 交互式编译脚本
 build.sh                          macOS / Linux 交互式编译脚本
+.github/workflows/release.yml     多平台 Release 自动构建与上传
+CHANGELOG.md                      版本变更记录
 test/
   support/fakes.dart               FakeLlmClient、MemorySettingsStore、FakeFileService
   sse_parser_test.dart             端点与解析测试
@@ -197,6 +201,21 @@ bash build.sh
 - Windows 未开启开发者模式时，Flutter 会因无法创建插件符号链接而报 `Building with plugins requires symlink support`；`build.bat` 会自动读取 `.flutter-plugins-dependencies`，为缺失的 Windows 插件链接退回创建不需要管理员权限的目录联接（junction），无需修改系统设置。
 - 为避免 Windows 代码页与重定向输入问题，`build.bat` 使用英文提示且文件为 CRLF 换行；`build.sh` 使用 UTF-8 中文提示。
 
+## 版本与发布
+
+- 当前版本：`2.0.0-rc1`，`pubspec.yaml` 中写为 `2.0.0-rc1+1`；GitHub Release 使用标签 `v2.0.0-rc1`。
+- 分支说明：`main` 为 Flutter 版本；`archive/kotlin` 保存原 Kotlin Android Agent 版本完整历史；`flutter-material-you` 为 Flutter 功能的开发分支历史。
+- Release 资产包含：
+  - `Controller-2.0.0-rc1-windows-x64.zip`
+  - `Controller-2.0.0-rc1-web.zip`
+  - `Controller-2.0.0-rc1-android.apk`
+  - `Controller-2.0.0-rc1-linux-x64.tar.gz`
+  - `Controller-2.0.0-rc1-macos.zip`
+  - `Controller-2.0.0-rc1-ios.zip`
+- Windows 与 Web 在本机 Windows 环境构建并上传；Android、Linux、macOS、iOS 由 `.github/workflows/release.yml` 在 GitHub Actions 的对应系统 Runner 上构建并上传到同一个 Release。
+- iOS 产物未签名，Android APK 使用 Flutter 模板的开发签名，macOS 与 Linux 产物未做开发者签名或公证；这些产物适合测试与自用，商店发布前需配置正式签名。
+- 推送 `v*` 标签或手动触发 `Release Build` 工作流可重新生成 Android / Linux / macOS / iOS 资产；Windows 与 Web 需本机构建后使用 `gh release upload` 上传。
+
 ## 字体与设计资源
 
 - 界面字体为 [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex)，字体文件取自 [google/fonts](https://github.com/google/fonts/tree/main/ofl/googlesansflex)，采用 SIL Open Font License 1.1，授权文本随仓库保存在 `assets/fonts/GoogleSansFlex-OFL.txt`。
@@ -247,8 +266,8 @@ flutter test
 
 - `flutter analyze`：0 个问题。
 - `flutter test`：62 个测试全部通过。
-- `flutter build web --release` 构建成功，并用无头 Chrome 实际渲染验证了宽屏与窄屏布局。
-- `flutter build windows --release` 构建成功：产物位于 `build/windows/x64/runner/Release/controller.exe`，已做启动冒烟测试，窗口标题为 `Controller`，运行正常；分发包已打包为 `dist/Controller-Windows-x64.zip`。
+- `flutter build web --release` 构建成功，并已打包为 `Controller-2.0.0-rc1-web.zip`。
+- `flutter build windows --release` 构建成功：产物位于 `build/windows/x64/runner/Release/controller.exe`，文件版本为 `2.0.0-rc1+1`，已做启动冒烟测试，窗口标题为 `Controller`，运行正常；分发包已打包为 `dist/Controller-2.0.0-rc1-windows-x64.zip`。
 - 交互式编译脚本：`build.bat` 的无效输入重新询问、全部选 n 退出、确认取消、Web 构建与 Windows 桌面构建均通过；`build.sh` 通过 `bash -n` 语法检查，并在 Git Bash 中用假 flutter 验证了无效输入、选择目标、`flutter pub get`、`flutter build ... --release --no-pub`、全部跳过与取消流程。
 
 未在本机构建的产物：Android APK、iOS IPA、macOS app、Linux 二进制。本机没有安装 Android SDK、Xcode / CocoaPods 及 GTK 等 Linux 桌面依赖，请在对应平台使用上方命令构建。各平台工程目录与权限配置已就绪。

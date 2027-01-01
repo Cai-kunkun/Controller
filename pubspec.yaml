@@ -1,7 +1,7 @@
 name: llm_chat_flutter
 description: "Controller — an OpenAI compatible streaming chat client built with Flutter."
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0-rc1+1
 
 environment:
   sdk: ^3.14.4
